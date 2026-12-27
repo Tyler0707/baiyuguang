@@ -1,0 +1,156 @@
+
+const toolsNav={trials:'全球新药库',cases:'治疗案例库',diary:'私人日记',map:'就医地图',review:'医学审核'}
+const toolLinks=()=>`<div class="toolLinks wrap">${Object.entries(toolsNav).map(([id,title])=>`<a href="#${id}" ${location.hash.split('/')[0]==='#'+id?'aria-current="page"':''}>${icon(id)}${title}</a>`).join('')}</div>`
+const esc=x=>String(x).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[s]))
+function outside(url,label){return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`}
+function download(name,text){
+ const link=document.createElement('a')
+ link.download=name
+ link.href=URL.createObjectURL(new Blob([text],{type:name.endsWith('.txt')?'text/plain;charset=utf-8':'application/json'}))
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+function selector(id,label,values){
+ return `<select id="${id}" aria-label="${label}"><option value="">${label}</option>${values.map(([value,title])=>`<option value="${esc(value)}">${esc(title)}</option>`).join('')}</select>`
+}
+function keywords(placeholder){
+ return `<input type="search" id="keywords" autocomplete="off" aria-label="${placeholder}" placeholder="${placeholder}">`
+}
+const labels={RECRUITING:'招募中',ACTIVE_NOT_RECRUITING:'进行中，已停止招募',NOT_YET_RECRUITING:'尚未招募',COMPLETED:'已完成',ENROLLING_BY_INVITATION:'仅邀请',SUSPENDED:'暂停',TERMINATED:'提前终止',WITHDRAWN:'撤回',UNKNOWN:'状态未知'}
+const approvals=[
+ ['芦可替尼乳膏','中国大陆','企业披露，适用于 12 岁及以上、面部受累的非节段型白癜风。请核对当地最新说明书。','z'],
+ ['芦可替尼乳膏','美国','12 岁及以上的非节段型白癜风。美国标签含严重感染等黑框警告。','opz'],
+ ['芦可替尼乳膏','欧盟','12 岁及以上、面部受累的非节段型白癜风。','ema'],
+ ['乌帕替尼片','美国','12 岁及以上的非节段型白癜风。美国黑框警告涉及严重感染、死亡、恶性肿瘤、严重心血管事件和血栓。','us']
+]
+Object.assign(sources,{
+ opz:['美国 FDA · 芦可替尼说明书','https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/215309s009sdn953lbl.pdf'],
+ ema:['欧洲药品管理局 · Opzelura','https://www.ema.europa.eu/en/medicines/human/EPAR/opzelura'],
+ panel:['临床病例讨论 · 原文','https://pmc.ncbi.nlm.nih.gov/articles/PMC11740887/'],
+ rel:['回顾性病例系列 · 原文','https://pmc.ncbi.nlm.nih.gov/articles/PMC6233876/'],
+ combo:['病例报告 · 原文','https://pmc.ncbi.nlm.nih.gov/articles/PMC12281511/']
+})
+let current=snapshot
+function trialsPage(){
+ return pagehead('trials','按研究地点和试验阶段查登记记录。试验招募、药品批准与医保支付是不同的问题。')+`<div class="wrap block">
+ <div class="between"><h2>临床试验追踪</h2><button class="btn outline" id="sync">联网刷新登记</button></div>
+ <p id="syncState" role="status">本地快照 ${snapshot.checked} · ${Object.keys(registry).length} 种药物或研究代号。刷新只向 ClinicalTrials.gov 查询固定的登记号，仅本页生效。</p>
+ <div class="filters">${keywords('药物、NCT 编号或研究城市')}${selector('phase','全部阶段',[1,2,3,4].map(n=>[n,n+' 期']))}${selector('state','全部状态',Object.entries(labels))}${selector('place','全球登记',[['cn','含中国大陆中心'],['results','已登记结果']])}</div>
+ <div class="between"><strong role="status" id="found"></strong><a href="#approval" class="more" id="approvalLink">查看各地审批 ↓</a></div>
+ <p>状态为整项研究的登记信息，单个中心是否招募请向研究团队确认。展开可查原始标题与登记地区。</p><div id="matches"></div>
+ <section id="approval" class="sub"><h2>各地白癜风适应证</h2><p>人工核对至 2026-12-27，不随试验刷新。仅收录下列可追溯条目。其余药物或地区的批准状态尚未核实，不能据此用药。</p>
+ <div class="library">${approvals.map(([n,r,d,s])=>`<article><small>${r}</small><h3>${n}</h3><p>${d}</p>${cite(s)}</article>`).join('')}</div>
+ <div class="refs">${outside('https://www.nmpa.gov.cn/datasearch/home-index.html','国家药监局数据查询')}${outside('https://www.chictr.org.cn/index.html','中国临床试验注册中心')}${outside('https://clinicaltrials.gov/search?cond=Vitiligo','查找其他试验')}<a href="#research">研究解读 →</a></div></section></div>`
+}
+function initTrials(id){
+ const draw=()=>{
+  const key=$('#keywords').value.trim().toLowerCase(),phase=$('#phase').value,status=$('#state').value,place=$('#place').value
+  const found=current.trials.filter(t=>(!phase||t.phase.split('/').includes(phase))&&(!status||t.status===status)&&(place==='cn'?t.countries.includes('China'):place==='results'?t.results:true)&&[t.name,t.title,t.countries.join(' '),t.sites.map(x=>x.city+x.facility).join(" "),t.id].join(' ').toLowerCase().includes(key))
+  $('#found').textContent=`${found.length} 项研究 · ${new Set(found.map(t=>t.name)).size} 种药物或研究代号`
+  $('#matches').innerHTML=found.map(t=>`<details id="item${t.id}" ${id===t.id?'open':''}><summary><span>${esc(t.name)} <small>${t.phase} 期 · ${esc(labels[t.status]||t.status)}</small><small>${t.id}　${t.date} 更新 ${t.countries.includes('China')?' · 含中国大陆中心':''}</small></span></summary><p>${esc(t.title)}</p><p>登记地区　${esc(t.countries.join('、')||'未列出')}</p>${t.sites.length?'<div class="refs"><a href="#map/site'+t.id+'">查看这项试验的中国研究中心 →</a></div>':''}<div class="refs">${outside('https://clinicaltrials.gov/study/'+t.id,t.results?'查看登记结果':'核对登记与研究中心')}</div></details>`).join('')||'<p class="notice">已收录的项目中没有匹配项。试试放宽筛选条件。</p>'
+ }
+ $('.filters').oninput=draw
+ $('#approvalLink').onclick=e=>{e.preventDefault();$('#approval').scrollIntoView()}
+ const btn=$('#sync'),msg=$('#syncState')
+ btn.onclick=async()=>{
+  btn.disabled=true;msg.textContent='正在核对登记号与状态…'
+  try{
+   const trials=await getTrials()
+   if(!btn.isConnected)return
+   const changed=trials.filter(t=>current.trials.find(o=>o.id===t.id)?.date!==t.date)
+   if(trials.some(t=>current.trials.find(o=>o.id===t.id)?.date>t.date))throw Error('stale')
+   current={checked:new Date().toISOString().slice(0,10),trials}
+   msg.textContent=`${current.checked} 已联网核对，${changed.length} 项登记日期变化。仅本次打开期间有效，审批信息仍需人工复核。`
+   draw()
+  }catch{msg.textContent=`无法完成全部核对，保留 ${current.checked} 的数据。请查看单项原始登记。`}
+  finally{btn.disabled=false}
+ }
+ if(current!==snapshot)msg.textContent=`本次联网查询日期 ${current.checked}，关闭或刷新网页后恢复内置快照。`
+ draw()
+}
+const clinicalCases=[
+ ['额部白斑的复色','细胞移植','复色明显','稳定期，额部接受自体细胞移植。','3 个月时，作者评为极佳。','原文随访内未报告复发，未提供长期保证。','cas'],
+ ['唇部与手背的白斑仍持续','细胞移植','复色有限','稳定期，唇部及右手背接受移植。','3 个月时复色较差，白斑持续。','后来继续光疗。持续存在与复色后再发有别。','cas'],
+ ['左腿及双肘的后续情况未知','细胞移植','复色有限','稳定期，左腿及双肘接受移植。','3 个月时作者评价为一般。','后续失访，无法判断是否复发。','cas'],
+ ['小腿内侧移植后继续光疗','细胞移植','复色明显','稳定期，在左小腿内侧接受移植。','3 个月时评价为良好。','原文记录未复发，仍在接受光疗。','cas'],
+ ['手腕及肘部移植后的变化','细胞移植','复色明显','稳定期，双侧腕部和肘部接受移植。','3 个月时评价为良好。','原文记录未复发，仍在接受光疗。','cas'],
+ ['躯干和手足对治疗的反应不同','联合治疗','部位差异','既往多种治疗效果有限。研究者报告了超说明书使用利特昔替尼联合准分子光的经历。','约 2 个月，躯干和大腿明显复色，手掌和足底没有明显改善。','报告中有后续维持治疗，未明确停药后是否复发。不能据此自行用药或照光。','combo'],
+ ['停药后又出现白斑','药物治疗','复发记录','回顾性研究中的一名患者曾在使用托法替布后出现复色。','停用后复发，研究团队随后记录再次治疗的过程。','该文仅有 10 人，药物与光照的作用难以分开。此处仅介绍原文观察。','rel'],
+ ['多种治疗同时进行，如何看效果？','联合治疗','复色明显','躯干大面积脱色，治疗过程涉及系统及局部治疗和窄谱 UVB。','光疗历时半年。作者报告约九成复色，无法判断哪一种措施单独起效。','所引用资料中未确认长期复发情况。','panel']
+]
+function casesPage(){
+ return pagehead('cases','收录公开文献中的治疗经过或单独授权的文字摘要，未转载病历或照片。同一研究内的病例不能作为多个独立试验看待。')+`<div class="narrow block">
+ <div class="filters">${keywords('搜部位、药物或经历')}${selector('method','所有方式',[...new Set(clinicalCases.map(c=>c[1]))].map(x=>[x,x]))}${selector('outcome','所有观察结果',[...new Set(clinicalCases.map(c=>c[2]))].map(x=>[x,x]))}</div>
+ <p id="caseCount" role="status"></p><p>前五例来自同一组移植研究。效果用语沿用各作者的评价，不能横向排名。费用未核实时不填估值。</p>
+ ${clinicalCases.map(([title,kind,out,a,b,c,s],i)=>`<details id="item${i}"><summary><span><small>${kind} · ${out}</small>${title}</span></summary>
+ <dl><dt>起点和治疗</dt><dd>${a}</dd><dt>观察结果</dt><dd>${b}</dd><dt>后续与局限</dt><dd>${c}</dd><dt>个人支出</dt><dd>${esc(editorial.cases.find(x=>"authorized-"+x.code===s)?.expense||"未核实")}</dd></dl>${s.startsWith("authorized-")?`<small>${esc(sources[s][0])}</small>`:cite(s)}</details>`).join('')}
+ <div class="actions"><a class="btn" href="#diary">私下记录自己的费用与变化</a><a class="more" href="#stories">阅读生活故事 →</a></div><p><a href="#review">查看授权核对单和审核流程</a>。本站不接收未授权病历。新的投稿需另行取得书面授权、去标识并完成医学审核。</p></div>`
+}
+function initCases(id){
+ $('.filters').oninput=()=>{
+  let n=0
+  clinicalCases.forEach((c,i)=>{
+   const ok=c.join(' ').toLowerCase().includes($('#keywords').value.trim().toLowerCase())&&(!$('#method').value||c[1]===$('#method').value)&&(!$('#outcome').value||c[2]===$('#outcome').value)
+   $('#item'+i).hidden=!ok
+   if(ok)n++
+  })
+  $('#caseCount').textContent=`找到 ${n} 例${n?'':'，请调整条件'}`
+ }
+ $('.filters').oninput()
+ if($('#item'+id))$('#item'+id).open=true
+}
+function centerSource(c){return c.url.includes('dayi.org.cn')?'第三方医院资料':c.region==='西藏'?'政府报道':'院方资料'}
+function mapPage(){
+ return pagehead('map','中国大陆 31 个省级地区各选一家医院，供查找皮肤科线索。城市按大致方位排列，点选后可查院方或第三方资料。')+`<div class="wrap block"><div class="filters">${keywords('省份、城市或医院')}${selector('region','全部地区',centers.map(c=>[c.region,c.region]))}</div>
+ <div class="atlas"><section class="tileMap"><small>城市示意 · 非等比例，北向上</small>${centers.map((c,i)=>`<button data-city="${i}" style="grid-column:${c.x};grid-row:${c.y}" title="${c.name}">${c.city}</button>`).join('')}</section><aside class="location" aria-live="polite"></aside></div>
+ <p>医院名称及资料入口整理于 2026-12-27，不表示具备白癜风专病门诊或正在招募。外部地图按名称搜索，出发前请核对医院全名、院区和当日排班。本站不读取定位。</p>
+ <section id="studySites" class="sub"><h2>试验登记中的中国研究中心</h2><p>下表独立于普通门诊目录。按登记原文列出机构名，同一中心可参与多个试验。登记可能过时，请先联系研究团队。</p>
+ <div class="filters" id="siteFilters">${selector('siteCity','所有研究城市',[...new Set(current.trials.flatMap(t=>t.sites.map(x=>x.city)))].sort((a,b)=>a.localeCompare(b,'zh')).map(c=>[c,c]))}
+ ${selector('siteTrial','所有在华研究',current.trials.filter(t=>t.sites.length).map(t=>[t.id,t.name+' · '+t.id]))}</div><label class="q"><input id="onlyOpen" type="checkbox">仅显示中心登记为招募中的记录</label><small id="siteCount" role="status"></small><div id="siteList"></div></section>
+ <h2 class="sub" id="cityCount"></h2><div class="choices" id="cityList"></div></div>`
+}
+function initMap(id){
+ const siteTrial=$('#siteTrial'),siteCity=$('#siteCity')
+ const showSites=()=>{
+  const rows=current.trials.flatMap(t=>t.sites.filter(s=>(!siteTrial.value||t.id===siteTrial.value)&&(!siteCity.value||s.city===siteCity.value)&&(!$('#onlyOpen').checked||s.state==='RECRUITING')).map(s=>`<div class="line"><small>${esc(s.city)} · ${esc(labels[s.state]||s.state)} · 登记更新 ${t.date}</small><b>${esc(s.facility)}${s.facility==='Novartis Investigative Site'?'（登记未注明具体医院）':''}</b><a class="more" href="#trials/${t.id}">${esc(t.name)} · ${t.id} →</a></div>`))
+  $('#siteCount').textContent=rows.length+' 条中心记录 · '+current.checked+' 核对'
+  $('#siteList').innerHTML=rows.join('')||'<p>当前筛选下暂无已收录中心。可查看普通门诊目录或更换条件。</p>'
+  $('#siteList').scrollTop=0
+ }
+ $('#studySites').oninput=showSites
+ showSites()
+ const region=$('#region'),query=$('#keywords')
+ const draw=sel=>{
+  let n=0,html=''
+  centers.forEach((c,i)=>{
+   const ok=(!region.value||c.region===region.value)&&(c.city+c.region+c.name).includes(query.value.trim())
+   const dot=$('[data-city="'+i+'"]')
+   dot.disabled=!ok
+   if(ok){
+    if(sel==null)sel=i
+    n++
+    html+=`<button data-city="${i}" aria-pressed="${i===sel}"><small>${c.city}</small>${c.name}</button>`
+   }
+   dot.setAttribute('aria-pressed',i===sel)
+  })
+  $('#cityCount').textContent=`匹配 ${n} 家医院`
+  $('#cityList').innerHTML=html
+  const c=centers[sel]
+  $('.location').innerHTML=c?`<small>${c.region} · ${c.city}</small><h2>${c.name}</h2><p>查找皮肤科或皮肤性病科，先确认是否接诊白癜风。不同院区可能分别排班。</p>
+  <div class="refs">${outside(c.url,centerSource(c))}${outside('https://uri.amap.com/search?view=map&callnative=0&city='+encodeURIComponent(c.city)+'&keyword='+encodeURIComponent(c.name),'高德地图查院区')}</div><a href="#visit" class="btn outline">准备就诊问题</a>`:'暂无匹配，请缩短关键词或切换地区。'
+ }
+ $('.filters').oninput=()=>draw()
+ $('#main').onclick=e=>{
+  const btn=e.target.closest('[data-city]')
+  if(btn){
+   draw(+btn.dataset.city)
+   const city=centers[+btn.dataset.city].city
+   siteTrial.value=''
+   siteCity.value=city
+   if(!siteCity.value)siteCity.add(new Option(city,city,false,true))
+   showSites();$('.location').scrollIntoView({block:'nearest'})}
+ }
+ draw(centers[id]?+id:null)
+ if(id?.startsWith("site")){siteTrial.value=id.slice(4);showSites()}
+}
+

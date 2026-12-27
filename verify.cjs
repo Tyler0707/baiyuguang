@@ -1,0 +1,58 @@
+const {chromium}=require('playwright'),fs=require('fs'), assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({channel:'msedge',headless:true})
+ try{
+ const p=await browser.newPage({acceptDownloads:true})
+ const errors=[]
+ p.on('pageerror',e=>errors.push(String(e)))
+ p.on('request',r=>{if(/^https?/.test(r.url()))errors.push(r.url())})
+ p.setDefaultTimeout(4000)
+ const base=require('node:url').pathToFileURL(process.cwd()+'/'+(process.env.GUIDE_FILE||'index.html')).href
+ await p.goto(base)
+ const go=async k=>{await p.evaluate(k=>location.hash=k,k);await p.waitForFunction(k=>document.title.startsWith(pages[k]),k)}
+ for(const w of [320,390,768,820,1280,1440]){
+  await p.setViewportSize({width:w,height:815})
+  for (const k of ['basics','treatment','research','stories','support','life','visit','about','resources','home']){
+   await go(k)
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),w+' '+k)
+  }
+ }
+ console.log('60 viewports OK')
+ await p.setViewportSize({width:390,height:840})
+ await p.click('footer a[href="#resources"]')
+ await p.check('#language');assert.equal(await p.locator('.news:visible').count(),7)
+ await p.locator('.chips button').nth(2).click();assert.equal(await p.locator('.news:visible').count(),2)
+ await p.click('#menu');await p.click('nav a[href="#treatment"]')
+ await p.selectOption('select[data-side="0"]','3')
+ assert.equal(await p.inputValue('select[data-side="1"]'),'0')
+ await p.locator('.q input').first().check()
+ await p.click('[data-option="6"]')
+ assert.equal(await p.inputValue('select[data-side="0"]'),'6')
+ await p.locator('.q input').first().check()
+ await p.click('.listLink')
+ await p.locator('input[data-id="1"]').check()
+ await p.fill('#note','private test <b>123</b>')
+ await p.click('#lookup');await p.fill('#search input','308');await p.locator('#results a').first().click()
+ await p.waitForSelector('select')
+ assert.equal(await p.inputValue('select[data-side="0"]'),'4')
+ await p.click('#lookup');await p.fill('#search input','Joelle');await p.locator('#results a').first().click()
+ await p.waitForSelector('#item2[open]')
+ await p.click('#menu');await p.click('a[href="#research"]')
+ await p.click('[data-filter="1"]');assert.equal(await p.locator('.news:visible').count(),2)
+ await p.click('[data-filter="2"]');assert.equal(await p.locator('.news:visible').count(),1)
+ await p.click('.listLink')
+ assert.equal(await p.inputValue('#note'),'private test <b>123</b>')
+ assert.equal(await p.locator('.q input:checked').count(),3)
+ const dl=p.waitForEvent('download');await p.click('#save')
+ const buf=fs.readFileSync(await (await dl).path(),'utf8')
+ assert(buf.includes('private test <b>123</b>')&&buf.includes('UVB')&&buf.includes('JAK'))
+ await p.evaluate(()=>window.print=()=>window.onbeforeprint())
+ await p.click('#print');await p.emulateMedia({media:'print'})
+ assert(await p.isVisible('#paper'));assert(!await p.isVisible('#note'))
+ await p.emulateMedia({media:'screen'})
+ p.once('dialog',d=>d.accept());await p.click('#reset');assert.equal(await p.inputValue('#note'),'')
+ assert.equal(await p.locator('.q input:checked').count(),0)
+ assert.deepEqual(errors,[])
+ console.log('Search, comparison, visit, download, print, filters, reset, no network OK')
+ }finally{await browser.close()}
+})()

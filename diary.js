@@ -1,0 +1,217 @@
+
+const diaryPage=()=>pagehead('diary','照片、费用和复诊记录加密保存在当前浏览器。离开日记或 5 分钟无操作后自动锁定，未保存的输入会清除。')+`<div class="narrow block" id="journal"><p>正在打开本地存储…</p></div>`
+const diary=(()=>{
+ let dbPromise,session,timer
+ const encoder=new TextEncoder()
+ const random=n=>crypto.getRandomValues(new Uint8Array(n))
+ const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+ function encode(bytes){
+  let text=''
+  for(let off=0;off<bytes.length;off+=16384)text+=String.fromCharCode(...bytes.subarray(off,off+16384))
+  return btoa(text)
+ }
+ function db(){
+  if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{
+   const req=indexedDB.open('baiyuguang-diary-v1',1)
+   req.onupgradeneeded=()=>req.result.createObjectStore('vault')
+   req.onerror=()=>reject(req.error)
+   req.onsuccess=()=>resolve(req.result)
+  })
+  return dbPromise
+ }
+ async function record(expected,next){
+  const base=await db()
+  return new Promise((resolve,reject)=>{
+   const tx=base.transaction('vault',next===undefined?'readonly':'readwrite')
+   const store=tx.objectStore('vault'),get=store.get('main')
+   let conflict=false
+   get.onsuccess=()=>{
+    if(next===undefined)return
+    if(get.result?.iv!==expected?.iv){conflict=true;tx.abort();return}
+    if(next===null)store.delete('main');else store.put(next,'main')
+   }
+   tx.oncomplete=()=>resolve(get.result)
+   tx.onabort=()=>reject(new Error(conflict?'另一窗口已修改，请重新打开日记。':'本机空间不足或禁止保存。'))
+  })
+ }
+ async function keyFor(password,salt){
+  const raw=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveKey'])
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:decode(salt),iterations:600000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+ }
+ async function seal(key,salt,entries){
+  const iv=random(12),data=encoder.encode(JSON.stringify(entries))
+  if(data.length>30000000)throw Error('日记超过 30 MB，请减少照片后重试。')
+  const body=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,data)
+  return {format:'BYG1',salt,iv:encode(iv),body:encode(new Uint8Array(body))}
+ }
+ function validate(v){
+  if(v?.format!=='BYG1'||typeof v.body!=='string'||v.body.length>41000000||decode(v.salt).length!==16||decode(v.iv).length!==12)throw Error('备份格式不匹配。')
+ }
+ async function unseal(v,key){
+  const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(v.iv)},key,decode(v.body))
+  const entries=JSON.parse(new TextDecoder().decode(bytes))
+  if(!Array.isArray(entries)||!entries.every(r=>['date','type','note','cost','next','area','photo'].every(k=>typeof r?.[k]==='string')&&(!r.photo||r.photo.startsWith('data:image/jpeg;base64,'))&&Number.isFinite(+r.cost)))throw Error('无效日记')
+  return entries
+ }
+ async function picture(file){
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>12000000)throw Error('请使用 12 MB 以内的 JPEG、PNG 或 WebP。')
+  const img=await createImageBitmap(file)
+  const ratio=Math.min(1,1400/Math.max(img.width,img.height))
+  const canvas=document.createElement('canvas')
+  canvas.width=Math.max(1,Math.round(img.width*ratio));canvas.height=Math.max(1,Math.round(img.height*ratio))
+  const ctx=canvas.getContext('2d')
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.drawImage(img,0,0,canvas.width,canvas.height)
+  img.close()
+  return canvas.toDataURL('image/jpeg',.84)
+ }
+ function stop(){
+  clearTimeout(timer)
+  if(session){session.key=null;session.entries=null;session=null}
+  $('#journal')?.replaceChildren()
+ }
+ function active(){
+  if(!session)return
+  clearTimeout(timer)
+  timer=setTimeout(lock,300000)
+ }
+ function lock(){
+  stop()
+  if($('#journal'))init()
+ }
+ for(const event of ['pointerdown','keydown','input','scroll'])document.addEventListener(event,active,{passive:true})
+ window.addEventListener('pagehide',stop)
+ window.addEventListener('pageshow',e=>{if(e.persisted&&$('#journal'))init()})
+ function backup(v){
+  download('白与光-加密备份-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(v))
+ }
+ async function init(){
+  const el=$('#journal')
+  if(!el)return
+  const box=document.createElement('div')
+  el.replaceChildren(box)
+  try{
+   if(!crypto.subtle)throw Error()
+   const stored=await record()
+   if(!box.isConnected)return
+   box.innerHTML=`<div class="safe"><h2>${stored?'解锁日记':'创建私人日记'}</h2>
+   <p>使用独立长密码。忘记密码无法恢复。更换浏览器、移动网页或清理浏览数据可能无法再读取记录，请定期导出加密备份。</p>
+   <form id="unlock" autocomplete="off"><label>日记密码（至少 12 个字符）<input type="password" id="secret" minlength="12" maxlength="256" required autocomplete="off"></label>
+   ${stored?'':'<label>再次输入密码<input id="repeat" type="password" required autocomplete="off"></label>'}
+   <button class="btn">${stored?'解锁':'创建并打开'}</button></form>
+   <details><summary>备份与恢复</summary><p>导入时需要备份对应的密码。恢复会替换现有日记，请先备份。下载的备份仍需妥善保管。</p>
+   ${stored?'<button id="archive" class="more">下载当前加密备份</button>':''}
+   <form id="restore" autocomplete="off"><label>备份文件<input type="file" accept=".json" required></label><label>备份密码<input type="password" required autocomplete="off"></label><button class="btn outline">验证并恢复</button></form></details>
+   <p id="feedback" role="alert"></p></div><p>仅使用自己有权保存的照片，尽量避免人脸、姓名和单据。加密保护保存的数据，解锁时屏幕和内存中的内容仍然可见。</p>`
+   if(stored)$('#archive').onclick=()=>backup(stored)
+   box.onsubmit=async e=>{
+    e.preventDefault()
+    const form=e.target,restore=form.id==='restore',button=form.querySelector('button')
+    if(box.dataset.busy)return
+    box.dataset.busy='yes';button.disabled=true
+    const status=$('#feedback')
+    status.textContent='正在验证…'
+    try{
+     let v=stored
+     if(restore){
+      const file=form.querySelector('input').files[0]
+      if(file.size>42000000)throw Error()
+      v=JSON.parse(await file.text())
+     }
+     const pass=form.querySelector('[type=password]').value
+     if(!v&&(pass!==$('#repeat').value||pass.trim().length<12)){status.textContent='两次密码必须一致，且至少 12 个非首尾空格字符。';return}
+     if(v)validate(v)
+     const salt=v?.salt||encode(random(16)),key=await keyFor(pass,salt)
+     const entries=v?await unseal(v,key):[]
+     if(!box.isConnected)return
+     if(restore&&stored&&!confirm('备份验证成功，确认替换当前浏览器内的日记？')){status.textContent='已取消恢复。';return}
+     if(!v||restore){
+      v=await seal(key,salt,entries)
+      if(!box.isConnected)return
+      await record(stored,v)
+     }
+     if(!box.isConnected)return
+     session={key,entries,v,box}
+     active();show()
+    }catch{status.textContent='无法打开，请核对密码和备份，或检查浏览器存储权限及其他窗口。'}
+    finally{form.reset();button.disabled=false;delete box.dataset.busy}
+   }
+  }catch{box.innerHTML='<p>无法使用安全存储。请用新版 Edge 或 Chrome 打开下载的网页，并允许本地存储。不会改用明文保存。</p>'}
+ }
+ function show(message=''){
+  const s=session,{box,entries}=s
+  box.onsubmit=null
+  box.innerHTML=`<div class="between"><h2>我的时间线</h2><button id="lock" class="btn outline">立即锁定</button></div>
+  <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button><button id="archive" class="more">导出加密备份</button></div>
+  <p role="status">${message}</p><div id="editor"></div>
+  <p>${entries.length} 条记录 · 已填写费用合计 ¥${(entries.reduce((n,r)=>n+Math.round(Number(r.cost)*100),0)/100).toFixed(2)}</p>
+  <div id="timeline">${entries.map((r,i)=>`<article class="entry"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
+  <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?'复诊日期 '+esc(r.next):''}</p>
+  <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button></div>
+  ${r.photo?`<a href="#" data-zoom="${i}"><img alt="放大查看本次记录照片" src="${esc(r.photo)}"></a>`:''}</article>`).join('')||'<p>尚无记录。可以从第一次发现白斑或最近一次复诊开始。</p>'}</div>
+  <button id="erase" class="sub">删除本机日记</button><p id="warning" role="alert"></p>`
+  $('#lock').onclick=lock
+  $('#archive').onclick=()=>backup(s.v)
+  $('#addEntry').onclick=()=>editor(-1)
+  $('#erase').onclick=async()=>{
+   if(s.busy||!confirm('永久删除本浏览器内的加密日记？导出的文件需另行处理。'))return
+   if(prompt('输入「删除日记」确认清除本机日记')!=='删除日记')return
+   try{await record(s.v,null);if(session===s)lock()}catch{if(session===s)$('#warning').textContent='删除失败，请重新打开后确认。'}
+  }
+  $('#timeline').onclick=e=>{
+   const t=e.target.closest('button,a')
+   if(!t||s.busy)return
+   e.preventDefault()
+   if(t.dataset.edit)editor(+t.dataset.edit)
+   if(t.dataset.zoom)t.closest('.entry').classList.toggle('zoom')
+   if(t.dataset.remove&&confirm('删除这条记录及其照片？'))save(s,entries.filter((_,i)=>i!==+t.dataset.remove))
+  }
+ }
+ async function save(s,items){
+  if(s!==session||s.busy)return
+  s.busy=true
+  try{
+   items.sort((a,b)=>b.date.localeCompare(a.date))
+   const next=await seal(s.key,s.v.salt,items)
+   if(s!==session)return
+   await record(s.v,next)
+   if(s!==session)return
+   s.v=next;s.entries=items;show('已加密保存。')
+  }catch(err){if(s===session){const warn=$('#warning');warn.textContent='未保存。'+err.message;warn.scrollIntoView()}}
+  finally{s.busy=false}
+ }
+ function editor(i){
+  const s=session,r=s.entries[i]
+  if(s.busy)return
+  const today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)
+  $('#editor').innerHTML=`<form class="safe" autocomplete="off" id="entryForm">
+  <div class="compare"><label>日期<input type="date" name="date" required max="${today}" value="${today}"></label>
+  <label>类型<select name="type">${['日常变化','治疗','复诊','费用'].map(x=>`<option>${x}</option>`).join('')}</select></label>
+  <label>支出（元）<input name="cost" min="0" max="9999999" step="0.01" type="number"></label><label>下次复诊<input name="next" type="date"></label></div>
+  <label>部位或标题<input name="area" maxlength="60" required></label>
+  <label>变化、治疗经过或医生嘱咐<textarea name="note" maxlength="4000"></textarea></label>
+  <label>照片（可选，最长边压缩到 1400 像素）<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+  ${r?.photo?'<label><input type="checkbox" name="drop"> 移除原照片</label>':''}
+  <div class="actions"><button class="btn">加密保存</button><button type="button" id="dismiss">取消</button></div><p role="alert" id="formError"></p></form>`
+  const f=$('#entryForm')
+  if(r)for(const k of ['date','type','area','cost','next','note'])f.elements[k].value=r[k]
+  $('#dismiss').onclick=()=>f.remove()
+  f.scrollIntoView({block:'nearest'})
+  f.onsubmit=async e=>{
+   e.preventDefault()
+   const data=Object.fromEntries(new FormData(f)),button=f.querySelector('button')
+   button.disabled=true
+   try{
+    data.photo=data.photo.size?await picture(data.photo):data.drop?'':r?.photo||''
+    delete data.drop
+    if(!f.isConnected||session!==s)return
+    const items=[...s.entries]
+    if(i<0)items.unshift(data);else items[i]=data
+    await save(s,items)
+   }catch{if(f.isConnected)$('#formError').textContent='照片读取失败，请使用 12 MB 以内的 JPEG、PNG 或 WebP。'}
+   finally{button.disabled=false}
+  }
+ }
+ return {init,stop}
+})()
+

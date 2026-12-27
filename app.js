@@ -158,6 +158,7 @@ input.oninput=results
 $('#cancel').onclick=()=>modal.close()
 modal.onclick=e=>{if(e.target===modal||e.target.closest('a'))modal.close()}
 modal.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){e.preventDefault();modal.close();return}
  if(e.key==='ArrowDown'){e.preventDefault();setCmdActive(cmdActive+1)}
  else if(e.key==='ArrowUp'){e.preventDefault();setCmdActive(cmdActive-1)}
  else if(e.key==='Enter'){

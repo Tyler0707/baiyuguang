@@ -10,6 +10,9 @@
   --ivory:#f9f9f3;
   --surface:#fffefa;
   --soft:#f2f5ec;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-12:48px;--space-16:64px;
+  --radius-sm:8px;--radius-md:12px;--radius-lg:16px;--radius-xl:20px;--radius-pill:999px;
+  --text-xs:12px;--text-sm:14px;--text-base:16px;--text-lg:18px;--text-xl:24px;
   --shadow-sm:0 1px 2px rgba(18,52,43,.05),0 2px 6px rgba(18,52,43,.04);
   --shadow-md:0 6px 20px rgba(18,52,43,.07),0 2px 6px rgba(18,52,43,.04);
   --shadow-lg:0 22px 54px rgba(16,42,35,.18),0 4px 14px rgba(16,42,35,.08);
@@ -81,14 +84,14 @@ p{color:var(--muted)}
 .btn:hover svg,.more:hover svg{transform:translateX(3px)}
 .outline{background:rgba(255,254,250,.82);color:var(--ink);border-color:#91aca1;box-shadow:var(--shadow-sm)}
 .outline:hover{background:#eaf1ea;color:#143f35;border-color:#6d9485;box-shadow:var(--shadow-md)}
-.block{padding:48px 0 64px}
-h2{font-size:clamp(25px,2vw,34px)}
-h3{font-size:19px;line-height:1.55}
-.more{color:var(--green);font-size:15px;gap:6px;font-weight:600;display:inline-flex;align-items:center}
+.block{padding:var(--space-12) 0 var(--space-16)}
+h2{font-size:clamp(24px,2vw,34px)}
+h3{font-size:var(--text-lg);line-height:1.55}
+.more{color:var(--green);font-size:15px;gap:var(--space-2);font-weight:600;display:inline-flex;align-items:center}
 
 /* Feature cards */
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:24px}
-.card{border-radius:20px;padding:25px 24px 27px;background:var(--bg);border:1px solid rgba(22,59,50,.06);position:relative;min-width:0;box-shadow:var(--shadow-sm)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-5);margin-top:var(--space-6)}
+.card{border-radius:var(--radius-xl);padding:var(--space-6);background:var(--bg);border:1px solid rgba(22,59,50,.06);position:relative;min-width:0;box-shadow:var(--shadow-sm)}
 .card div{border-radius:14px;background:rgba(255,255,255,.78);width:48px;height:48px;display:grid;place-items:center;color:var(--accent);margin-bottom:18px;box-shadow:0 2px 6px rgba(18,52,43,.06);transition:transform .24s var(--ease)}
 .card svg{width:25px;height:25px}
 .card span{position:absolute;right:22px;top:36px;color:var(--accent);opacity:.65;transition:transform .22s var(--ease),opacity .22s}
@@ -141,7 +144,7 @@ footer a:hover{color:#ffe099}
 .narrow p{margin:14px 0}.narrow p a{text-decoration:underline;text-underline-offset:3px}
 
 /* Refined Accordion (<details>) */
-details{border:1px solid var(--hairline);border-radius:16px;padding:18px 22px;margin:12px 0;background:white;box-shadow:var(--shadow-sm);scroll-margin:92px;transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
+details{border:1px solid var(--hairline);border-radius:var(--radius-lg);padding:var(--space-5) var(--space-6);margin:var(--space-3) 0;background:white;box-shadow:var(--shadow-sm);scroll-margin:92px;transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
 details:hover{border-color:#b8ccc1}
 details[open]{border-color:#97baa9;box-shadow:var(--shadow-md)}
 summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;font-size:19px;line-height:1.55;font-weight:600;color:var(--ink)}
@@ -171,8 +174,8 @@ details[open] summary:after{content:"+";transform:rotate(45deg);background:var(-
 .badge-muted{background:#f2f4f2;color:#5a6b65}
 
 /* KPI Strip (NumberFlow) */
-.kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 22px}
-.kpi-card{background:white;border:1px solid var(--hairline);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow-sm)}
+.kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-3);margin:var(--space-5) 0 var(--space-6)}
+.kpi-card{background:white;border:1px solid var(--hairline);border-radius:var(--radius-lg);padding:var(--space-4);box-shadow:var(--shadow-sm)}
 .kpi-card small{display:block;color:var(--muted);font-size:12.5px;font-weight:500}
 .kpi-val{display:block;font-family:var(--serif);font-size:26px;font-weight:700;color:var(--ink);line-height:1.3;margin-top:4px;font-variant-numeric:tabular-nums}
 .kpi-card.accent .kpi-val{color:var(--green)}
@@ -210,6 +213,7 @@ dialog#search::backdrop{background:rgba(16,38,32,.46);backdrop-filter:blur(5px);
 .cmd-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--hairline);background:white}
 .cmd-head svg{width:19px;height:19px;color:var(--green);flex-shrink:0}
 .cmd-head input[type=search]{border:0;padding:6px 2px;font-size:16px;background:transparent;box-shadow:none;border-radius:0}
+.cmd-head input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
 .cmd-head input[type=search]:focus{box-shadow:none;outline:none}
 #cancel{font-size:24px;width:36px;height:36px;border-radius:10px;color:var(--muted);display:grid;place-items:center;flex-shrink:0}
 #cancel:hover{background:#eef3ee;color:var(--ink)}

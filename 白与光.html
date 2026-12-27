@@ -189,9 +189,15 @@ details[open] summary:after{content:"+";transform:rotate(45deg);background:var(-
 .kpi-card.accent .kpi-val{color:var(--green)}
 
 /* Treatment comparison */
-.compare{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-5)}
 .compare>*{min-width:0;overflow-wrap:anywhere}
-.compare-bar{position:sticky;top:76px;z-index:10;background:rgba(255,254,250,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:14px 0;margin-bottom:10px;border-bottom:1px solid var(--hairline)}
+.compare-bar{position:sticky;top:76px;z-index:10;background:rgba(255,254,250,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:14px 0;margin-bottom:10px;border-bottom:1px solid var(--hairline)}
+.compare-bar .compare{grid-template-columns:1fr auto 1fr;align-items:end;gap:var(--space-3)}
+.swap-btn{width:44px;height:44px;border-radius:50%;border:1px solid #9ab8ab;background:white;color:var(--green);display:grid;place-items:center;font-size:18px;box-shadow:var(--shadow-sm);flex-shrink:0}
+.swap-btn:hover{background:#eef5f0;border-color:var(--green);transform:rotate(180deg)}
+.compare-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.compare-label small{margin-bottom:0}
+.compare-label.side-b small{color:#9a581c}
 .fullName{display:none}
 @media(max-width:800px){.fullName{display:block;color:var(--green);margin-bottom:6px}}
 .compare label small{display:block;font-weight:700;margin-bottom:6px;letter-spacing:.06em}
@@ -199,11 +205,25 @@ select,input[type=search],textarea{width:100%;background:white;padding:11px 13px
 select:focus,input[type=search]:focus,textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(31,106,86,.12);outline:none}
 select{font-size:17px;font-weight:600}
 #fields h3{margin:22px 0 12px;font-size:15px;font-weight:700;color:var(--green-dark);background:#eef4ee;padding:7px 14px;border-radius:10px;letter-spacing:.03em}
-#fields .compare>div{background:white;border:1px solid var(--hairline);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow-sm)}
+#fields .compare>div{background:white;border:1px solid var(--hairline);border-top:3px solid var(--green);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow-sm)}
+#fields .compare>div:last-child{border-top-color:#d4893b}
 #fields .refs{margin:0}
-.q{padding:14px 8px;border-radius:10px;cursor:pointer;display:flex;align-items:start;gap:12px;border-bottom:1px solid var(--rule);transition:background-color .16s}
+.q{padding:14px 10px;border-radius:12px;cursor:pointer;display:flex;align-items:start;gap:12px;border-bottom:1px solid var(--rule);transition:background-color .16s}
 .q:hover{background:#f5f8f4}
+.q:has(input:checked){background:#edf6f0}
 .q input{width:19px;height:19px;flex-shrink:0;margin:5px 0 0;accent-color:var(--green)}
+.pw-wrap{position:relative;display:flex;align-items:center}
+.pw-wrap input{padding-right:64px}
+.pw-toggle{position:absolute;right:8px;padding:4px 10px;font-size:13px;font-weight:600;color:var(--green);border-radius:8px;background:#eff5f1;cursor:pointer;user-select:none}
+.pw-toggle:hover{background:#dcece2;color:var(--green-dark)}
+.pw-meter{font-size:13px;margin-top:6px;color:var(--muted);font-weight:400}
+.pw-meter.ok{color:#146841;font-weight:600}
+.followup-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fdf4e3;border:1px solid rgba(180,130,60,.22);border-radius:16px;padding:14px 18px;margin:14px 0}
+.followup-banner strong{color:#8c4e14;font-size:15px}
+.followup-banner span{color:var(--muted);font-size:14px}
+.reading-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.toggle-all{font-size:14px;font-weight:600;color:var(--green);padding:6px 14px;border-radius:999px;border:1px solid #9ab8ab;background:white}
+.toggle-all:hover{background:#eef5f0;border-color:var(--green)}
 .sub{margin:38px 0 14px}
 .choices{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:25px}
 .choices button{display:flex;align-items:center;gap:1em;text-align:left;border:1px solid var(--hairline);background:white;padding:14px 16px;border-radius:14px;box-shadow:var(--shadow-sm)}
@@ -340,7 +360,7 @@ button:disabled{opacity:.6;cursor:default}
   .intro .actions{gap:10px;margin-top:20px;position:relative}.btn{min-height:44px;padding:9px 16px;gap:7px;font-size:14px}
   .duo,.choices{grid-template-columns:1fr;gap:20px}.duo,.block{padding:32px 0}.choices{gap:9px}
   .grid{margin-top:18px;gap:10px}.quick{font-size:14px;gap:10px 14px}
-  .narrow{width:90%}.narrow p,.pagehead p{font-size:15.5px}.compare{gap:12px;font-size:15px;line-height:1.75}select{font-size:14px;padding:9px 6px}
+  .narrow{width:90%}.narrow p,.pagehead p{font-size:15.5px}.compare{gap:12px;font-size:15px;line-height:1.75}.compare-bar .compare{gap:6px}.swap-btn{width:36px;height:36px;font-size:15px}select{font-size:14px;padding:9px 6px}
   summary,.news h2{font-size:17.5px}.pagehead{padding:24px 0}.news{padding:22px 0}.chips{gap:6px}.chips button{padding:6px 11px;font-size:13.5px}
   #lookup .kbd-hint{display:none}
   #lookup{padding:0 9px}
@@ -2661,11 +2681,16 @@ const clinicalCases=[
  ['停药后又出现白斑','药物治疗','复发记录','回顾性研究中的一名患者曾在使用托法替布后出现复色。','停用后复发，研究团队随后记录再次治疗的过程。','该文仅有 10 人，药物与光照的作用难以分开。此处仅介绍原文观察。','rel'],
  ['多种治疗同时进行，如何看效果？','联合治疗','复色明显','躯干大面积脱色，治疗过程涉及系统及局部治疗和窄谱 UVB。','光疗历时半年。作者报告约九成复色，无法判断哪一种措施单独起效。','所引用资料中未确认长期复发情况。','panel']
 ]
+function caseOutcomeClass(out){
+ if(out==='复色明显')return 'badge-recruiting'
+ if(out==='复发记录')return 'badge-cn'
+ return 'badge-active'
+}
 function casesPage(){
  return pagehead('cases','收录公开文献中的治疗经过或单独授权的文字摘要，未转载病历或照片。同一研究内的病例不能作为多个独立试验看待。')+`<div class="narrow block">
  <div class="filters">${keywords('搜部位、药物或经历')}${selector('method','所有方式',[...new Set(clinicalCases.map(c=>c[1]))].map(x=>[x,x]))}${selector('outcome','所有观察结果',[...new Set(clinicalCases.map(c=>c[2]))].map(x=>[x,x]))}</div>
- <p id="caseCount" role="status"></p><p>前五例来自同一组移植研究。效果用语沿用各作者的评价，不能横向排名。费用未核实时不填估值。</p>
- ${clinicalCases.map(([title,kind,out,a,b,c,s],i)=>`<details id="item${i}"><summary><span><small>${kind} · ${out}</small>${title}</span></summary>
+ <div class="reading-bar"><p id="caseCount" role="status" style="margin:0"></p><button type="button" class="toggle-all" data-toggle-all="open">展开全部</button></div><p>前五例来自同一组移植研究。效果用语沿用各作者的评价，不能横向排名。费用未核实时不填估值。</p>
+ ${clinicalCases.map(([title,kind,out,a,b,c,s],i)=>`<details id="item${i}"><summary><span><div class="badge-row" style="margin:0 0 6px"><span class="badge badge-phase">${kind}</span><span class="badge ${caseOutcomeClass(out)}">${out}</span></div>${title}</span></summary>
  <dl><dt>起点和治疗</dt><dd>${a}</dd><dt>观察结果</dt><dd>${b}</dd><dt>后续与局限</dt><dd>${c}</dd><dt>个人支出</dt><dd>${esc(editorial.cases.find(x=>"authorized-"+x.code===s)?.expense||"未核实")}</dd></dl>${s.startsWith("authorized-")?`<small>${esc(sources[s][0])}</small>`:cite(s)}</details>`).join('')}
  <div class="actions"><a class="btn" href="#diary">私下记录自己的费用与变化</a><a class="more" href="#stories">阅读生活故事 →</a></div><p><a href="#review">查看授权核对单和审核流程</a>。本站不接收未授权病历。新的投稿需另行取得书面授权、去标识并完成医学审核。</p></div>`
 }
@@ -2720,10 +2745,12 @@ function initMap(id){
   $('#cityList').innerHTML=html
   const c=centers[sel]
   $('.location').innerHTML=c?`<small>${c.region} · ${c.city}</small><h2>${c.name}</h2><p>查找皮肤科或皮肤性病科，先确认是否接诊白癜风。不同院区可能分别排班。</p>
-  <div class="refs">${outside(c.url,centerSource(c))}${outside('https://uri.amap.com/search?view=map&callnative=0&city='+encodeURIComponent(c.city)+'&keyword='+encodeURIComponent(c.name),'高德地图查院区')}</div><a href="#visit" class="btn outline">准备就诊问题</a>`:'暂无匹配，请缩短关键词或切换地区。'
+  <div class="refs">${outside(c.url,centerSource(c))}${outside('https://uri.amap.com/search?view=map&callnative=0&city='+encodeURIComponent(c.city)+'&keyword='+encodeURIComponent(c.name),'高德地图查院区')}</div><div class="actions" style="margin-top:16px"><button type="button" class="btn" data-copy-hospital="${esc(c.name)}">复制医院名</button><a href="#visit" class="btn outline">准备就诊问题</a></div>`:'暂无匹配，请缩短关键词或切换地区。'
  }
  $('.filters').oninput=()=>draw()
  $('#main').onclick=e=>{
+  const copyBtn=e.target.closest('[data-copy-hospital]')
+  if(copyBtn){copyText(copyBtn.dataset.copyHospital,'已复制医院名称','可直接粘贴到微信挂号小程序搜索');return}
   const btn=e.target.closest('[data-city]')
   if(btn){
    draw(+btn.dataset.city)
@@ -2837,14 +2864,32 @@ const diary=(()=>{
    if(!box.isConnected)return
    box.innerHTML=`<div class="safe"><div class="privacy-pill">🔒 本地 AES-256 加密 · 数据不上传服务器</div><h2>${stored?'解锁日记':'创建私人日记'}</h2>
    <p>使用独立长密码。忘记密码无法恢复。更换浏览器、移动网页或清理浏览数据可能无法再读取记录，请定期导出加密备份。</p>
-   <form id="unlock" autocomplete="off"><label>日记密码（至少 12 个字符）<input type="password" id="secret" minlength="12" maxlength="256" required autocomplete="off"></label>
-   ${stored?'':'<label>再次输入密码<input id="repeat" type="password" required autocomplete="off"></label>'}
+   <form id="unlock" autocomplete="off"><label>日记密码（至少 12 个字符）<div class="pw-wrap"><input type="password" id="secret" minlength="12" maxlength="256" required autocomplete="off"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="secret">显示</span></div>${stored?'':'<div class="pw-meter" id="pwMeter">请输入至少 12 个字符（建议混合字母与数字）</div>'}</label>
+   ${stored?'':'<label>再次输入密码<div class="pw-wrap"><input id="repeat" type="password" required autocomplete="off"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="repeat">显示</span></div></label>'}
    <button class="btn">${stored?'解锁':'创建并打开'}</button></form>
    <details><summary>备份与恢复</summary><p>导入时需要备份对应的密码。恢复会替换现有日记，请先备份。下载的备份仍需妥善保管。</p>
    ${stored?'<button id="archive" class="more">下载当前加密备份</button>':''}
    <form id="restore" autocomplete="off"><div class="dropzone" id="restoreZone"><label style="margin:0">备份文件（支持拖拽 .json 到此处）<input type="file" accept=".json" required></label><div class="dz-meta">支持点击选择或直接拖拽加密备份文件</div></div><label>备份密码<input type="password" required autocomplete="off"></label><button class="btn outline">验证并恢复</button></form></details>
    <p id="feedback" role="alert"></p></div><p>仅使用自己有权保存的照片，尽量避免人脸、姓名和单据。加密保护保存的数据，解锁时屏幕和内存中的内容仍然可见。</p>`
    ui.bindDropzone($('#restoreZone'),{emptyText:'支持点击选择或直接拖拽加密备份文件'})
+   box.querySelectorAll('[data-pw-toggle]').forEach(btn=>{
+    const flip=()=>{
+     const inp=$('#'+btn.dataset.pwToggle)
+     const showPw=inp.type==='password'
+     inp.type=showPw?'text':'password'
+     btn.textContent=showPw?'隐藏':'显示'
+    }
+    btn.onclick=flip
+    btn.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}}
+   })
+   if($('#pwMeter')){
+    $('#secret').addEventListener('input',()=>{
+     const v=$('#secret').value.trim(),m=$('#pwMeter')
+     if(!v.length){m.textContent='请输入至少 12 个字符（建议混合字母与数字）';m.classList.remove('ok')}
+     else if(v.length<12){m.textContent=`已输入 ${v.length} 位，还差 ${12-v.length} 位`;m.classList.remove('ok')}
+     else{m.textContent=`✓ 长度已达标（${v.length} 位）`;m.classList.add('ok')}
+    })
+   }
    if(stored)$('#archive').onclick=()=>backup(stored)
    box.onsubmit=async e=>{
     e.preventDefault()
@@ -2884,20 +2929,32 @@ const diary=(()=>{
   const s=session,{box,entries}=s
   box.onsubmit=null
   const totalCost=entries.reduce((n,r)=>n+Math.round(Number(r.cost)*100),0)/100
+  const todayStr=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)
+  const upcoming=entries.map(r=>r.next).filter(d=>d&&d>=todayStr).sort()[0]
+  const daysLeft=upcoming?Math.round((new Date(upcoming+'T00:00:00')-new Date(todayStr+'T00:00:00'))/86400000):null
   box.innerHTML=`<div class="between"><h2>我的时间线</h2><button id="lock" class="btn outline">立即锁定</button></div>
   <div class="kpi-strip" style="grid-template-columns:repeat(2,1fr)">
    <div class="kpi-card accent"><small>已加密记录</small><span class="kpi-val" id="diaryCount">0</span></div>
    <div class="kpi-card"><small>已填写费用合计</small><span class="kpi-val" id="diaryCost">¥0.00</span></div>
   </div>
+  ${upcoming?`<div class="followup-banner"><strong>📅 下次复诊：${esc(upcoming)}</strong><span>${daysLeft===0?'就在今天，别忘带就诊清单':'还有 '+daysLeft+' 天'}</span></div>`:''}
   <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button><button id="archive" class="more">导出加密备份</button></div>
   <p role="status">${message}</p><div id="editor"></div>
-  <div id="timeline">${entries.map((r,i)=>`<article class="entry"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
+  ${entries.length?`<div class="chips" id="diaryChips" style="margin:14px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
+  <div id="timeline">${entries.map((r,i)=>`<article class="entry" data-etype="${esc(r.type)}"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
   <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?'复诊日期 '+esc(r.next):''}</p>
   <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button></div>
   ${r.photo?`<a href="#" data-zoom="${i}"><img alt="放大查看本次记录照片" src="${esc(r.photo)}"></a>`:''}</article>`).join('')||'<p>尚无记录。可以从第一次发现白斑或最近一次复诊开始。</p>'}</div>
   <button id="erase" class="sub">删除本机日记</button><p id="warning" role="alert"></p>`
   ui.animateNumber($('#diaryCount'),entries.length,{suffix:' 条'})
   ui.animateNumber($('#diaryCost'),totalCost,{prefix:'¥',decimals:2})
+  if($('#diaryChips'))$('#diaryChips').onclick=e=>{
+   const b=e.target.closest('[data-dtype]')
+   if(!b)return
+   $('#diaryChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))
+   const t=b.dataset.dtype
+   $('#timeline').querySelectorAll('.entry').forEach(el=>el.hidden=t!=='全部'&&el.dataset.etype!==t)
+  }
   $('#lock').onclick=()=>{lock();ui.toast('日记已锁定',{type:'info',duration:2200})}
   $('#archive').onclick=()=>backup(s.v)
   $('#addEntry').onclick=()=>editor(-1)
@@ -3174,8 +3231,18 @@ function home(){return `<section class="hero"><div class="scene">${landscape()}<
 <section class="band"><div class="wrap duo"><div><div class="between"><h2>近期进展</h2><a class="more" href="#research">全部 ${icon('arrow')}</a></div>${news.slice(0,3).map(([date,tag,title],i)=>`<a class="line" href="#research/${i}"><small>${date}　${tag}</small><b>${title}</b></a>`).join('')}</div><div class="aside"><div class="eyebrow">写给身边的人</div><h2>有时候，先听听就好。</h2><div class="carousel" aria-label="陪伴对话卡片"><div class="carousel-track"><div class="carousel-slide"><blockquote>“今天想让我听你说说，还是一起想想下次见医生要问什么？”</blockquote><small>把节奏交回给对方，而不是急着替她拿主意</small></div><div class="carousel-slide"><blockquote>“不管你决定继续治疗，还是想先休息一阵，我都站在你这边。”</blockquote><small>尊重选择本身，就是很踏实的安全感</small></div><div class="carousel-slide"><blockquote>“我查了一些正规医院和研究资料，你想看的时候我们再一起翻。”</blockquote><small>准备好了再递过去，比不停转发链接更体贴</small></div><div class="carousel-slide"><blockquote>“不用强撑着乐观，觉得累或者委屈的时候，可以直接告诉我。”</blockquote><small>少说“至少不是重病”，多接住此刻的情绪</small></div></div><div class="carousel-controls"><div class="carousel-dots"></div><div class="carousel-arrows"><button type="button" data-dir="prev" aria-label="上一张卡片">‹</button><button type="button" data-dir="next" aria-label="下一张卡片">›</button></div></div></div><a href="#support" class="more" style="margin-top:14px">聊聊陪伴的方式 ${icon('arrow')}</a></div></div></section>
 <div class="wrap quick"><a href="#life">${icon('life')} 日常护理与防晒</a><a href="#life/3">如何辨别治疗广告</a><a href="#resources">中英文资源导航</a></div>`}
 const intros={basics:"刚发现白斑或刚刚确诊，都可以从这几个问题读起。",life:"关于饮食、防晒、情绪和治疗广告，给日常生活多一点确定感。",support:"给伴侣、家人和朋友的对话示例。可以换成你们平常说话的方式，先听听对方想要什么。",stories:"根据已发表的病例和公开访谈编写的中文导读，均链接至原文。标题为编辑概括，个人经历不能预测疗效。"}
+async function copyText(text,title,desc=''){
+ try{
+  if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text)
+  else{
+   const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0'
+   document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove()
+  }
+  ui.toast(title,{type:'success',description:desc})
+ }catch{ui.toast('复制失败，请手动选择复制',{type:'error'})}
+}
 function read(k,idx){
- return pagehead(k,intros[k])+`<div class="narrow block">${k==='stories'?'<a href="#cases" class="btn outline">查阅治疗案例库 →</a>':''}${articles[k].map(([title,a,b,r],i)=>`<details id="item${i}" ${i===idx?'open':''}><summary>${title}</summary><p>${a}</p><p>${b}</p>${cite(r)}</details>`).join('')}<div class="actions"><a href="#${k==='support'?'life':'treatment'}" class="btn">${k==='support'?'日常生活':'比较治疗方案'} ${icon('arrow')}</a><a class="btn outline" href="#visit">准备就诊清单</a></div></div>`
+ return pagehead(k,intros[k])+`<div class="narrow block"><div class="reading-bar">${k==='stories'?'<a href="#cases" class="btn outline">查阅治疗案例库 →</a>':'<small>共 '+articles[k].length+' 篇导读</small>'}<button type="button" class="toggle-all" data-toggle-all="open">展开全部</button></div>${articles[k].map(([title,a,b,r],i)=>`<details id="item${i}" ${i===idx?'open':''}><summary>${title}</summary><p>${a}</p><p>${b}</p>${cite(r)}</details>`).join('')}<div class="actions"><a href="#${k==='support'?'life':'treatment'}" class="btn">${k==='support'?'日常生活':'比较治疗方案'} ${icon('arrow')}</a><a class="btn outline" href="#visit">准备就诊清单</a></div></div>`
 }
 function newsPage(){
  return pagehead('research','选编更新至 2026 年 12 月 27 日。先看资料类型和适用地区，再看结论。')+`<div class="narrow block"><a class="more" href="#trials">筛选全球临床试验与各地获批信息 →</a><br><div class="chips">${['全部','中国大陆','美国','临床试验'].map((t,i)=>`<button data-filter="${i}" aria-pressed="${!i}">${t}</button>`).join('')}</div>${news.map(([d,t,h,a,b,r],i)=>`<article class="news" id="item${i}"><small>${d}　 ·　${t}</small><h2>${h}</h2><p>${a}</p><p class="limit">${b}</p>${cite(r)}</article>`).join('')}<div class="aside"><h3>想查询一项正在进行的试验？</h3><p>在注册库检索「白癜风」或 vitiligo，查看研究阶段、机构、入组条件和更新时间。登记不代表已证实有效，招募状态请联系研究团队确认。</p><div class="refs"><a href="https://www.chictr.org.cn/index.html" target="_blank" rel="noopener">中国临床试验注册中心 ↗</a><a href="https://clinicaltrials.gov/search?cond=Vitiligo" target="_blank" rel="noopener">ClinicalTrials.gov ↗</a></div></div></div>`
@@ -3183,11 +3250,13 @@ function newsPage(){
 function qbox(i){return `<label class="q"><input type="checkbox" data-id="${i}" ${selected.has(i)?'checked':''}>${questions[i]}</label>`}
 function treatment(){
  return pagehead('treatment','任选两项并排阅读。各方案的目标和证据不同，排列顺序不代表优先级。请和皮肤科医生确认适用性。')+
- `<div class="wrap block"><div class="compare-bar"><div class="compare">${pair.map((n,j)=>`<label><small>方案 ${j?'B':'A'}</small><select aria-label="方案${j?'B':'A'}" data-side="${j}">${options.map(([t],i)=>`<option value="${i}" ${i===n?'selected':''}>${t}</option>`).join('')}</select></label>`).join('')}</div></div><div id="fields"></div>
+ `<div class="wrap block"><div class="compare-bar"><div class="compare"><label><div class="compare-label"><small>方案 A</small><span class="badge badge-recruiting" id="kindA"></span></div><select aria-label="方案A" data-side="0">${options.map(([t],i)=>`<option value="${i}" ${i===pair[0]?'selected':''}>${t}</option>`).join('')}</select></label><button type="button" class="swap-btn" id="swapCompare" title="互换方案 A 与 B" aria-label="互换方案 A 与 B">⇄</button><label><div class="compare-label side-b"><small>方案 B</small><span class="badge badge-active" id="kindB"></span></div><select aria-label="方案B" data-side="1">${options.map(([t],i)=>`<option value="${i}" ${i===pair[1]?'selected':''}>${t}</option>`).join('')}</select></label></div></div><div id="fields"></div>
  <div class="actions"><a href="#visit" class="btn">查看就诊清单 ${icon('arrow')}</a><a class="more" href="#research">查阅研究进展 ${icon('arrow')}</a></div>
  <h2 class="sub">全部治疗与护理选择</h2><div class="choices">${options.map(([title,kind],i)=>`<button data-option="${i}"><small>${kind}</small><b>${title}</b>${icon('arrow')}</button>`).join('')}</div><p>点选条目可将它放在左栏。费用受地区、治疗面积和医保政策影响，可用清单向医院确认。本站仅列部分选择，不提供处方、剂量或自行照光参数。</p></div>`
 }
 function fields(){
+ if($('#kindA'))$('#kindA').textContent=options[pair[0]][1]
+ if($('#kindB'))$('#kindB').textContent=options[pair[1]][1]
  $('#fields').innerHTML=['目标与适用情境','时间与就诊安排','风险与局限','勾选以加入就诊清单','资料来源'].map((label,i)=>`<h3>${label}</h3><div class="compare">${pair.map(n=>`<div>${i===3?qbox(n+prompts.length):i===4?cite(options[n][6]):(i===0?`<strong class="fullName">${options[n][0]}</strong>`:"")+options[n][i+2]}</div>`).join('')}</div>`).join('')
  document.querySelectorAll('select').forEach((s,i)=>s.value=pair[i])
 }
@@ -3197,12 +3266,12 @@ function pick(n,side){
  fields()
 }
 function visit(){
- return pagehead('visit','选出你最想问的问题。内容仅在当前页面内存中保留，刷新或关闭前请导出。')+`<section class="narrow block"><div class="between"><h2>看诊时想问</h2><strong id="count" aria-live="polite">已选 ${selected.size} 条</strong></div>
+ return pagehead('visit','选出你最想问的问题。内容仅在当前页面内存中保留，刷新或关闭前请复制或导出。')+`<section class="narrow block"><div class="between"><h2>看诊时想问</h2><div class="actions" style="margin:0"><button type="button" class="toggle-all" id="pickStarter">勾选初诊常问</button><strong id="count" aria-live="polite">已选 ${selected.size} 条</strong></div></div>
  ${prompts.map((_,i)=>qbox(i)).join('')}<h3 class="sub">关于具体方案</h3><p>从<a href="#treatment">治疗对比页</a>勾选的问题会出现在这里。</p>
  ${options.map((_,i)=>i+prompts.length).filter(i=>selected.has(i)).map(qbox).join('')}
  <h3 class="sub"><label for="note">补充记录</label></h3><textarea id="note" maxlength="2000" autocomplete="off" placeholder="例如首次发现的时间、近期变化、用过的药和自己的顾虑。不必填写姓名和联系方式。"></textarea>
  <p>导出文件为明文，请妥善保管。共用设备上请留意下载记录。</p>
- <div class="actions"><button class="btn" id="save">导出清单 .txt</button><button id="print" class="btn outline">打印清单</button><button id="reset">清空</button></div><p id="status" role="status"></p>${cite('mayo')}</section><pre id="paper"></pre>`
+ <div class="actions"><button class="btn" id="copyList">一键复制清单</button><button class="btn outline" id="save">导出清单 .txt</button><button id="print" class="btn outline">打印清单</button><button id="reset">清空</button></div><p id="status" role="status"></p>${cite('mayo')}</section><pre id="paper"></pre>`
 }
 function output(){
  if(!selected.size&&!note.trim()){$('#status').textContent="请先勾选问题或填写补充记录。";return ''}
@@ -3235,7 +3304,7 @@ function render(){
  if(k==='treatment'&&id&&options[idx]){pair[0]=idx;if(pair[1]===idx)pair[1]=idx?0:3}
  const views={trials:trialsPage,cases:casesPage,map:mapPage,diary:diaryPage,review:reviewPage,home,treatment,research:newsPage,visit,about,resources:resourcePage}
  $('#main').innerHTML=Object.hasOwn(views,k)?views[k]():read(k,idx)
- if(k!=='home')$('#main').insertAdjacentHTML('afterbegin',toolLinks())
+ if(k!=='home')$('#main').insertAdjacentHTML('afterbegin',`<div class="launch">${toolLinks()}</div>`)
  const init={trials:initTrials,map:initMap,diary:diary.init,review:initReview,cases:initCases}
  if(Object.hasOwn(init,k))init[k](/^(?:(?:site)?NCT\d{8}|\d+)$/.test(id)?id:undefined)
  if(k==='home')ui.bindCarousel($('.carousel'))
@@ -3245,7 +3314,7 @@ function render(){
  document.title=pages[k]+' · 白与光｜白癜风公益指南'
  counter()
  $('#main').focus({preventScroll:true})
- window.scrollTo(0,0)
+ window.scrollTo({top:0,behavior:'instant'})
  const anchor=document.getElementById('item'+(k==='trials'?id:idx))
  if(id&&anchor)anchor.scrollIntoView()
  if(k==='map'&&id?.startsWith('site'))$('#studySites').scrollIntoView()
@@ -3316,6 +3385,19 @@ document.addEventListener('click',e=>{
  const btn=e.target.closest('button'),a=e.target.closest('a')
  if(a&&a.getAttribute('href')?.startsWith('#')&&a.hash&&a.hash===location.hash&&a.hash!=='#main'){e.preventDefault();render()}
  if(!btn)return
+ if(btn.id==='swapCompare'){pair.reverse();fields();ui.toast('已互换方案 A 与方案 B',{type:'info',duration:1800,id:'compare-pick'})}
+ if(btn.hasAttribute('data-toggle-all')){
+  const open=btn.dataset.toggleAll==='open'
+  document.querySelectorAll('#main details:not([hidden])').forEach(d=>d.open=open)
+  btn.dataset.toggleAll=open?'close':'open'
+  btn.textContent=open?'收起全部':'展开全部'
+ }
+ if(btn.id==='pickStarter'){
+  for(let i=0;i<Math.min(5,prompts.length);i++)selected.add(i)
+  render()
+  ui.toast('已勾选 5 条初诊常问问题',{type:'success',description:'可继续增删或直接复制带去门诊'})
+ }
+ if(btn.id==='copyList'){const text=output();if(text)copyText(text,'就诊清单已复制','可直接粘贴到微信或手机备忘录')}
  if(btn.hasAttribute('data-option')){const idx=+btn.dataset.option;pick(idx,0);$('.compare').scrollIntoView({behavior:'smooth'});$('select').focus({preventScroll:true});ui.toast(`已放入方案 A：${options[idx][0]}`,{type:'info',duration:2200,id:'compare-pick'})}
  if(btn.hasAttribute('data-topic')){
   document.querySelectorAll('[data-topic]').forEach(b=>b.setAttribute('aria-pressed',b===btn))

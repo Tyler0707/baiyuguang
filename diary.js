@@ -97,14 +97,32 @@ const diary=(()=>{
    if(!box.isConnected)return
    box.innerHTML=`<div class="safe"><div class="privacy-pill">🔒 本地 AES-256 加密 · 数据不上传服务器</div><h2>${stored?'解锁日记':'创建私人日记'}</h2>
    <p>使用独立长密码。忘记密码无法恢复。更换浏览器、移动网页或清理浏览数据可能无法再读取记录，请定期导出加密备份。</p>
-   <form id="unlock" autocomplete="off"><label>日记密码（至少 12 个字符）<input type="password" id="secret" minlength="12" maxlength="256" required autocomplete="off"></label>
-   ${stored?'':'<label>再次输入密码<input id="repeat" type="password" required autocomplete="off"></label>'}
+   <form id="unlock" autocomplete="off"><label>日记密码（至少 12 个字符）<div class="pw-wrap"><input type="password" id="secret" minlength="12" maxlength="256" required autocomplete="off"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="secret">显示</span></div>${stored?'':'<div class="pw-meter" id="pwMeter">请输入至少 12 个字符（建议混合字母与数字）</div>'}</label>
+   ${stored?'':'<label>再次输入密码<div class="pw-wrap"><input id="repeat" type="password" required autocomplete="off"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="repeat">显示</span></div></label>'}
    <button class="btn">${stored?'解锁':'创建并打开'}</button></form>
    <details><summary>备份与恢复</summary><p>导入时需要备份对应的密码。恢复会替换现有日记，请先备份。下载的备份仍需妥善保管。</p>
    ${stored?'<button id="archive" class="more">下载当前加密备份</button>':''}
    <form id="restore" autocomplete="off"><div class="dropzone" id="restoreZone"><label style="margin:0">备份文件（支持拖拽 .json 到此处）<input type="file" accept=".json" required></label><div class="dz-meta">支持点击选择或直接拖拽加密备份文件</div></div><label>备份密码<input type="password" required autocomplete="off"></label><button class="btn outline">验证并恢复</button></form></details>
    <p id="feedback" role="alert"></p></div><p>仅使用自己有权保存的照片，尽量避免人脸、姓名和单据。加密保护保存的数据，解锁时屏幕和内存中的内容仍然可见。</p>`
    ui.bindDropzone($('#restoreZone'),{emptyText:'支持点击选择或直接拖拽加密备份文件'})
+   box.querySelectorAll('[data-pw-toggle]').forEach(btn=>{
+    const flip=()=>{
+     const inp=$('#'+btn.dataset.pwToggle)
+     const showPw=inp.type==='password'
+     inp.type=showPw?'text':'password'
+     btn.textContent=showPw?'隐藏':'显示'
+    }
+    btn.onclick=flip
+    btn.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}}
+   })
+   if($('#pwMeter')){
+    $('#secret').addEventListener('input',()=>{
+     const v=$('#secret').value.trim(),m=$('#pwMeter')
+     if(!v.length){m.textContent='请输入至少 12 个字符（建议混合字母与数字）';m.classList.remove('ok')}
+     else if(v.length<12){m.textContent=`已输入 ${v.length} 位，还差 ${12-v.length} 位`;m.classList.remove('ok')}
+     else{m.textContent=`✓ 长度已达标（${v.length} 位）`;m.classList.add('ok')}
+    })
+   }
    if(stored)$('#archive').onclick=()=>backup(stored)
    box.onsubmit=async e=>{
     e.preventDefault()
@@ -144,20 +162,32 @@ const diary=(()=>{
   const s=session,{box,entries}=s
   box.onsubmit=null
   const totalCost=entries.reduce((n,r)=>n+Math.round(Number(r.cost)*100),0)/100
+  const todayStr=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)
+  const upcoming=entries.map(r=>r.next).filter(d=>d&&d>=todayStr).sort()[0]
+  const daysLeft=upcoming?Math.round((new Date(upcoming+'T00:00:00')-new Date(todayStr+'T00:00:00'))/86400000):null
   box.innerHTML=`<div class="between"><h2>我的时间线</h2><button id="lock" class="btn outline">立即锁定</button></div>
   <div class="kpi-strip" style="grid-template-columns:repeat(2,1fr)">
    <div class="kpi-card accent"><small>已加密记录</small><span class="kpi-val" id="diaryCount">0</span></div>
    <div class="kpi-card"><small>已填写费用合计</small><span class="kpi-val" id="diaryCost">¥0.00</span></div>
   </div>
+  ${upcoming?`<div class="followup-banner"><strong>📅 下次复诊：${esc(upcoming)}</strong><span>${daysLeft===0?'就在今天，别忘带就诊清单':'还有 '+daysLeft+' 天'}</span></div>`:''}
   <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button><button id="archive" class="more">导出加密备份</button></div>
   <p role="status">${message}</p><div id="editor"></div>
-  <div id="timeline">${entries.map((r,i)=>`<article class="entry"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
+  ${entries.length?`<div class="chips" id="diaryChips" style="margin:14px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
+  <div id="timeline">${entries.map((r,i)=>`<article class="entry" data-etype="${esc(r.type)}"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
   <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?'复诊日期 '+esc(r.next):''}</p>
   <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button></div>
   ${r.photo?`<a href="#" data-zoom="${i}"><img alt="放大查看本次记录照片" src="${esc(r.photo)}"></a>`:''}</article>`).join('')||'<p>尚无记录。可以从第一次发现白斑或最近一次复诊开始。</p>'}</div>
   <button id="erase" class="sub">删除本机日记</button><p id="warning" role="alert"></p>`
   ui.animateNumber($('#diaryCount'),entries.length,{suffix:' 条'})
   ui.animateNumber($('#diaryCost'),totalCost,{prefix:'¥',decimals:2})
+  if($('#diaryChips'))$('#diaryChips').onclick=e=>{
+   const b=e.target.closest('[data-dtype]')
+   if(!b)return
+   $('#diaryChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))
+   const t=b.dataset.dtype
+   $('#timeline').querySelectorAll('.entry').forEach(el=>el.hidden=t!=='全部'&&el.dataset.etype!==t)
+  }
   $('#lock').onclick=()=>{lock();ui.toast('日记已锁定',{type:'info',duration:2200})}
   $('#archive').onclick=()=>backup(s.v)
   $('#addEntry').onclick=()=>editor(-1)

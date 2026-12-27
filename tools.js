@@ -109,11 +109,16 @@ const clinicalCases=[
  ['停药后又出现白斑','药物治疗','复发记录','回顾性研究中的一名患者曾在使用托法替布后出现复色。','停用后复发，研究团队随后记录再次治疗的过程。','该文仅有 10 人，药物与光照的作用难以分开。此处仅介绍原文观察。','rel'],
  ['多种治疗同时进行，如何看效果？','联合治疗','复色明显','躯干大面积脱色，治疗过程涉及系统及局部治疗和窄谱 UVB。','光疗历时半年。作者报告约九成复色，无法判断哪一种措施单独起效。','所引用资料中未确认长期复发情况。','panel']
 ]
+function caseOutcomeClass(out){
+ if(out==='复色明显')return 'badge-recruiting'
+ if(out==='复发记录')return 'badge-cn'
+ return 'badge-active'
+}
 function casesPage(){
  return pagehead('cases','收录公开文献中的治疗经过或单独授权的文字摘要，未转载病历或照片。同一研究内的病例不能作为多个独立试验看待。')+`<div class="narrow block">
  <div class="filters">${keywords('搜部位、药物或经历')}${selector('method','所有方式',[...new Set(clinicalCases.map(c=>c[1]))].map(x=>[x,x]))}${selector('outcome','所有观察结果',[...new Set(clinicalCases.map(c=>c[2]))].map(x=>[x,x]))}</div>
- <p id="caseCount" role="status"></p><p>前五例来自同一组移植研究。效果用语沿用各作者的评价，不能横向排名。费用未核实时不填估值。</p>
- ${clinicalCases.map(([title,kind,out,a,b,c,s],i)=>`<details id="item${i}"><summary><span><small>${kind} · ${out}</small>${title}</span></summary>
+ <div class="reading-bar"><p id="caseCount" role="status" style="margin:0"></p><button type="button" class="toggle-all" data-toggle-all="open">展开全部</button></div><p>前五例来自同一组移植研究。效果用语沿用各作者的评价，不能横向排名。费用未核实时不填估值。</p>
+ ${clinicalCases.map(([title,kind,out,a,b,c,s],i)=>`<details id="item${i}"><summary><span><div class="badge-row" style="margin:0 0 6px"><span class="badge badge-phase">${kind}</span><span class="badge ${caseOutcomeClass(out)}">${out}</span></div>${title}</span></summary>
  <dl><dt>起点和治疗</dt><dd>${a}</dd><dt>观察结果</dt><dd>${b}</dd><dt>后续与局限</dt><dd>${c}</dd><dt>个人支出</dt><dd>${esc(editorial.cases.find(x=>"authorized-"+x.code===s)?.expense||"未核实")}</dd></dl>${s.startsWith("authorized-")?`<small>${esc(sources[s][0])}</small>`:cite(s)}</details>`).join('')}
  <div class="actions"><a class="btn" href="#diary">私下记录自己的费用与变化</a><a class="more" href="#stories">阅读生活故事 →</a></div><p><a href="#review">查看授权核对单和审核流程</a>。本站不接收未授权病历。新的投稿需另行取得书面授权、去标识并完成医学审核。</p></div>`
 }
@@ -168,10 +173,12 @@ function initMap(id){
   $('#cityList').innerHTML=html
   const c=centers[sel]
   $('.location').innerHTML=c?`<small>${c.region} · ${c.city}</small><h2>${c.name}</h2><p>查找皮肤科或皮肤性病科，先确认是否接诊白癜风。不同院区可能分别排班。</p>
-  <div class="refs">${outside(c.url,centerSource(c))}${outside('https://uri.amap.com/search?view=map&callnative=0&city='+encodeURIComponent(c.city)+'&keyword='+encodeURIComponent(c.name),'高德地图查院区')}</div><a href="#visit" class="btn outline">准备就诊问题</a>`:'暂无匹配，请缩短关键词或切换地区。'
+  <div class="refs">${outside(c.url,centerSource(c))}${outside('https://uri.amap.com/search?view=map&callnative=0&city='+encodeURIComponent(c.city)+'&keyword='+encodeURIComponent(c.name),'高德地图查院区')}</div><div class="actions" style="margin-top:16px"><button type="button" class="btn" data-copy-hospital="${esc(c.name)}">复制医院名</button><a href="#visit" class="btn outline">准备就诊问题</a></div>`:'暂无匹配，请缩短关键词或切换地区。'
  }
  $('.filters').oninput=()=>draw()
  $('#main').onclick=e=>{
+  const copyBtn=e.target.closest('[data-copy-hospital]')
+  if(copyBtn){copyText(copyBtn.dataset.copyHospital,'已复制医院名称','可直接粘贴到微信挂号小程序搜索');return}
   const btn=e.target.closest('[data-city]')
   if(btn){
    draw(+btn.dataset.city)

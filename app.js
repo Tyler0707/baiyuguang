@@ -20,15 +20,19 @@ const shapes={
 function icon(k){return `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${shapes[k]}</svg>`}
 const nav=['home','basics','treatment','research','stories','support','life']
 $('#nav').innerHTML=nav.map(k=>`<a href="#${k}">${pages[k]}</a>`).join('')
-$('#lookup').innerHTML=icon("search")
+const isMac=/Mac|iPhone|iPad/i.test(navigator.platform||navigator.userAgent||'')
+$('#lookup').innerHTML=icon("search")+`<span class="kbd-hint">${isMac?'⌘K':'Ctrl K'}</span>`
+if($('#cmdIcon'))$('#cmdIcon').innerHTML=icon("search")
+ui.initChrome()
 function toggleMenu(open){$('#nav').classList.toggle('open',open);$('#menu').setAttribute('aria-expanded',open)}
 $('#menu').onclick=()=>toggleMenu(!$('#nav').classList.contains('open'))
 document.addEventListener('click',e=>{if(!e.target.closest('#menu'))toggleMenu(false)})
 const selected=new Set()
 let note='', pair=[0,3]
 const questions=[...prompts,...options.map(o=>o[5])]
-function counter(){
- $('.listLink').innerHTML=icon('list')+'就诊清单'+(selected.size?` <b>${selected.size}</b>`:'')
+function counter(bump){
+ $('.listLink').innerHTML=icon('list')+'就诊清单'+(selected.size?` <b${bump?' class="bump"':''}>${selected.size}</b>`:'')
+ if(bump)setTimeout(()=>$('.listLink b')?.classList.remove('bump'),220)
 }
 function cite(ids){return `<div class="refs">${ids.split(' ').map(k=>`<a target="_blank" rel="noopener noreferrer" href="${sources[k][1]}">${sources[k][0]} ↗</a>`).join('')}</div>`}
 function pagehead(k,desc){return `<section class="pagehead"><div class="narrow"><a href="#home">首页</a>　/　${pages[k]}<h1>${pages[k]}</h1><p>${desc}</p></div></section>`}
@@ -39,7 +43,7 @@ function home(){return `<section class="hero"><div class="scene">${landscape()}<
 <div class="actions"><a class="btn" href="#basics">从初诊开始 ${icon('arrow')}</a><a class="btn outline" href="#support">${icon('support')} 我想陪伴 TA</a></div></div></div></section>
 <section class="launch">${toolLinks()}</section><section class="wrap block"><div class="between"><h2>你想先了解什么？</h2><a class="more" href="#visit">准备就诊清单 ${icon('arrow')}</a></div>
 <div class="grid">${row('basics','认识白癜风','症状、分型与常见疑问')}${row('treatment','比较治疗方案','了解适用情况与风险')}${row('research','追踪研究进展','读懂新药与临床试验')}${row('stories','听听他们的故事','患者经历与临床病例')}</div></section>
-<section class="band"><div class="wrap duo"><div><div class="between"><h2>近期进展</h2><a class="more" href="#research">全部 ${icon('arrow')}</a></div>${news.slice(0,3).map(([date,tag,title],i)=>`<a class="line" href="#research/${i}"><small>${date}　${tag}</small><b>${title}</b></a>`).join('')}</div><div class="aside"><div class="eyebrow">写给身边的人</div><h2>有时候，先听听就好。</h2><p>“今天想让我听你说说，还是一起想想下次见医生要问什么？”</p><a href="#support" class="more">聊聊陪伴的方式 ${icon('arrow')}</a></div></div></section>
+<section class="band"><div class="wrap duo"><div><div class="between"><h2>近期进展</h2><a class="more" href="#research">全部 ${icon('arrow')}</a></div>${news.slice(0,3).map(([date,tag,title],i)=>`<a class="line" href="#research/${i}"><small>${date}　${tag}</small><b>${title}</b></a>`).join('')}</div><div class="aside"><div class="eyebrow">写给身边的人</div><h2>有时候，先听听就好。</h2><div class="carousel" aria-label="陪伴对话卡片"><div class="carousel-track"><div class="carousel-slide"><blockquote>“今天想让我听你说说，还是一起想想下次见医生要问什么？”</blockquote><small>把节奏交回给对方，而不是急着替她拿主意</small></div><div class="carousel-slide"><blockquote>“不管你决定继续治疗，还是想先休息一阵，我都站在你这边。”</blockquote><small>尊重选择本身，就是很踏实的安全感</small></div><div class="carousel-slide"><blockquote>“我查了一些正规医院和研究资料，你想看的时候我们再一起翻。”</blockquote><small>准备好了再递过去，比不停转发链接更体贴</small></div><div class="carousel-slide"><blockquote>“不用强撑着乐观，觉得累或者委屈的时候，可以直接告诉我。”</blockquote><small>少说“至少不是重病”，多接住此刻的情绪</small></div></div><div class="carousel-controls"><div class="carousel-dots"></div><div class="carousel-arrows"><button type="button" data-dir="prev" aria-label="上一张卡片">‹</button><button type="button" data-dir="next" aria-label="下一张卡片">›</button></div></div></div><a href="#support" class="more" style="margin-top:14px">聊聊陪伴的方式 ${icon('arrow')}</a></div></div></section>
 <div class="wrap quick"><a href="#life">${icon('life')} 日常护理与防晒</a><a href="#life/3">如何辨别治疗广告</a><a href="#resources">中英文资源导航</a></div>`}
 const intros={basics:"刚发现白斑或刚刚确诊，都可以从这几个问题读起。",life:"关于饮食、防晒、情绪和治疗广告，给日常生活多一点确定感。",support:"给伴侣、家人和朋友的对话示例。可以换成你们平常说话的方式，先听听对方想要什么。",stories:"根据已发表的病例和公开访谈编写的中文导读，均链接至原文。标题为编辑概括，个人经历不能预测疗效。"}
 function read(k,idx){
@@ -51,7 +55,7 @@ function newsPage(){
 function qbox(i){return `<label class="q"><input type="checkbox" data-id="${i}" ${selected.has(i)?'checked':''}>${questions[i]}</label>`}
 function treatment(){
  return pagehead('treatment','任选两项并排阅读。各方案的目标和证据不同，排列顺序不代表优先级。请和皮肤科医生确认适用性。')+
- `<div class="wrap block"><div class="compare">${pair.map((n,j)=>`<label><small>方案 ${j?'B':'A'}</small><select aria-label="方案${j?'B':'A'}" data-side="${j}">${options.map(([t],i)=>`<option value="${i}" ${i===n?'selected':''}>${t}</option>`).join('')}</select></label>`).join('')}</div><div id="fields"></div>
+ `<div class="wrap block"><div class="compare-bar"><div class="compare">${pair.map((n,j)=>`<label><small>方案 ${j?'B':'A'}</small><select aria-label="方案${j?'B':'A'}" data-side="${j}">${options.map(([t],i)=>`<option value="${i}" ${i===n?'selected':''}>${t}</option>`).join('')}</select></label>`).join('')}</div></div><div id="fields"></div>
  <div class="actions"><a href="#visit" class="btn">查看就诊清单 ${icon('arrow')}</a><a class="more" href="#research">查阅研究进展 ${icon('arrow')}</a></div>
  <h2 class="sub">全部治疗与护理选择</h2><div class="choices">${options.map(([title,kind],i)=>`<button data-option="${i}"><small>${kind}</small><b>${title}</b>${icon('arrow')}</button>`).join('')}</div><p>点选条目可将它放在左栏。费用受地区、治疗面积和医保政策影响，可用清单向医院确认。本站仅列部分选择，不提供处方、剂量或自行照光参数。</p></div>`
 }
@@ -106,6 +110,7 @@ function render(){
  if(k!=='home')$('#main').insertAdjacentHTML('afterbegin',toolLinks())
  const init={trials:initTrials,map:initMap,diary:diary.init,review:initReview,cases:initCases}
  if(Object.hasOwn(init,k))init[k](/^(?:(?:site)?NCT\d{8}|\d+)$/.test(id)?id:undefined)
+ if(k==='home')ui.bindCarousel($('.carousel'))
  if(k==='treatment')fields()
  if(k==='visit')$('#note').value=note
  for(const a of document.querySelectorAll('nav a'))a.setAttribute('aria-current',a.hash==='#'+k?'page':'false')
@@ -122,16 +127,49 @@ index.push(...options.map((r,i)=>['treatment',i,r]),...news.map((r,i)=>['researc
 index.push(...resources.map((r,i)=>["resources",i,[r.title,r.desc]]))
 index.push(...Object.keys(toolsNav).map(k=>[k,'',[toolsNav[k]]]),...clinicalCases.map((r,i)=>['cases',i,r]),...snapshot.trials.map(t=>['trials',t.id,[t.name+' · '+t.id,t.title]]),...centers.map((c,i)=>['map',i,[c.name,c.region,c.city]]))
 const modal=$('#search'),input=$('#search input')
+let cmdActive=0
+function setCmdActive(idx){
+ const items=[...$('#results').querySelectorAll('a')]
+ if(!items.length){cmdActive=-1;return}
+ cmdActive=(idx+items.length)%items.length
+ items.forEach((a,i)=>{
+  a.classList.toggle('cmd-active',i===cmdActive)
+  a.setAttribute('aria-selected',i===cmdActive?'true':'false')
+ })
+ items[cmdActive]?.scrollIntoView({block:'nearest'})
+}
 function results(){
  const s=input.value.trim().toLowerCase().replace('308nm','308').replace('照光','光疗').replace('女朋友','伴侣').replace('男朋友','伴侣').replace('传不传染','传染').replace('白斑病','白癜风')
  const list=index.filter(([k,i,r])=>(pages[k]+(k==='support'?'伴侣 家属 陪伴 爱人 恋爱':'')+r.join(' ')).toLowerCase().includes(s))
- $('#results').innerHTML=list.map(([k,i,r])=>`<a href="#${k}/${i}"><small>${pages[k]}</small>　${esc(r[0])}</a>`).join('')||'<p>未找到相关内容，试试「光疗」或「防晒」。</p>'
+ if(!list.length){$('#results').innerHTML='<p style="padding:18px 12px">未找到相关内容，试试「光疗」「JAK」或「防晒」。</p>';cmdActive=-1;return}
+ const groups=new Map()
+ const groupOf=k=>k==='treatment'?'治疗方案':k==='trials'?'全球新药与临床试验':k==='map'?'全国就医地图':Object.hasOwn(toolsNav,k)||k==='visit'?'实用工具':'科普、进展与故事'
+ for(const item of list){
+  const g=groupOf(item[0])
+  if(!groups.has(g))groups.set(g,[])
+  groups.get(g).push(item)
+ }
+ $('#results').innerHTML=[...groups.entries()].map(([g,items])=>`<div class="cmd-group">${g}（${items.length}）</div>`+items.map(([k,i,r])=>`<a role="option" href="#${k}${i!==''?'/'+i:''}"><span class="cmd-title">${esc(r[0])}</span><small>${pages[k]}</small></a>`).join('')).join('')
+ setCmdActive(0)
 }
-$('#lookup').onclick=()=>{input.value='';results();modal.showModal();input.focus()}
+function openCommand(){input.value='';results();if(!modal.open)modal.showModal();input.focus()}
+$('#lookup').onclick=openCommand
 input.oninput=results
 $('#cancel').onclick=()=>modal.close()
-modal.onclick=e=>{if(e.target.closest('a'))modal.close()}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')toggleMenu(false)})
+modal.onclick=e=>{if(e.target===modal||e.target.closest('a'))modal.close()}
+modal.addEventListener('keydown',e=>{
+ if(e.key==='ArrowDown'){e.preventDefault();setCmdActive(cmdActive+1)}
+ else if(e.key==='ArrowUp'){e.preventDefault();setCmdActive(cmdActive-1)}
+ else if(e.key==='Enter'){
+  const active=$('#results a.cmd-active')
+  if(active){e.preventDefault();active.click()}
+ }
+})
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommand();return}
+ if(e.key==='/'&&!modal.open&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){e.preventDefault();openCommand();return}
+ if(e.key==='Escape')toggleMenu(false)
+})
 document.addEventListener('change',e=>{
  const t=e.target
  if(t.id==="language")filterResources()
@@ -139,8 +177,9 @@ document.addEventListener('change',e=>{
  if(t.matches('[data-id]')){
   const n=+t.dataset.id
   if(t.checked)selected.add(n);else selected.delete(n)
-  counter()
+  counter(true)
   if($('#count')){$('#count').textContent=`已选 ${selected.size} 条`;$('#status').textContent=''}
+  else ui.toast(t.checked?`已加入就诊清单（共 ${selected.size} 条）`:'已从就诊清单移除',{type:t.checked?'success':'info',duration:2600,id:'visit-toggle',action:t.checked?{label:'查看清单',onClick:()=>{location.hash='visit'}}:null})
  }
 })
 document.addEventListener('input',e=>{if(e.target.id==='note')note=e.target.value})
@@ -148,7 +187,7 @@ document.addEventListener('click',e=>{
  const btn=e.target.closest('button'),a=e.target.closest('a')
  if(a&&a.getAttribute('href')?.startsWith('#')&&a.hash&&a.hash===location.hash&&a.hash!=='#main'){e.preventDefault();render()}
  if(!btn)return
- if(btn.hasAttribute('data-option')){pick(+btn.dataset.option,0);$('.compare').scrollIntoView();$('select').focus({preventScroll:true})}
+ if(btn.hasAttribute('data-option')){const idx=+btn.dataset.option;pick(idx,0);$('.compare').scrollIntoView({behavior:'smooth'});$('select').focus({preventScroll:true});ui.toast(`已放入方案 A：${options[idx][0]}`,{type:'info',duration:2200,id:'compare-pick'})}
  if(btn.hasAttribute('data-topic')){
   document.querySelectorAll('[data-topic]').forEach(b=>b.setAttribute('aria-pressed',b===btn))
   filterResources()
@@ -157,12 +196,13 @@ document.addEventListener('click',e=>{
   document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',b===btn))
   document.querySelectorAll('.news').forEach((el,i)=>el.hidden=![true,i===0||i===2,i===1,i>2][+btn.dataset.filter])
  }
- if(btn.id==='reset'&&confirm('清空本页选项和补充记录？')){selected.clear();note='';render()}
+ if(btn.id==='reset'&&confirm('清空本页选项和补充记录？')){selected.clear();note='';render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
  if(btn.id==='print'&&output()){$('#paper').textContent=output();window.print()}
  if(btn.id==='save'&&output()){
   const link=document.createElement('a')
   link.href=URL.createObjectURL(new Blob(['\ufeff',output()],{type:'text/plain;charset=utf-8'}))
   link.download='就诊清单.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  ui.toast('就诊清单已导出',{type:'success',description:'已下载为 就诊清单.txt'})
  }
 })
 window.onbeforeprint=()=>{if($('#paper'))$('#paper').textContent=output()||'白与光 · 就诊清单（未填写）'}

@@ -11,6 +11,6 @@ const standalone=read('index.html')
  .replace(/<link rel="stylesheet" href="style.css"\s*\/?\s*>/,()=>'<style>'+read('style.css')+'</style>')
  .replace(/<script defer src="(.*?)"><\/script>/g,'')
  .replace(/<noscript>.*?<\/noscript>/,'<noscript>请在浏览器中启用 JavaScript。</noscript>')
- .replace('</body>',()=>['landscape.js','content.js','directory.js','registry.js','snapshot.js','centers.js','tools.js','diary.js','editorial.js','review.js','app.js'].map(src=>'<script>'+read(src)+'</script>').join('\n')+'</body>')
+ .replace('</body>',()=>['landscape.js','content.js','directory.js','registry.js','snapshot.js','centers.js','ui.js','tools.js','diary.js','editorial.js','review.js','app.js'].map(src=>'<script>'+read(src)+'</script>').join('\n')+'</body>')
 fs.writeFileSync('白与光.html',standalone)
 

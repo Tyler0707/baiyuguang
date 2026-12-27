@@ -31,12 +31,24 @@ Object.assign(sources,{
  combo:['病例报告 · 原文','https://pmc.ncbi.nlm.nih.gov/articles/PMC12281511/']
 })
 let current=snapshot
+function statusBadgeClass(st){
+ if(st==='RECRUITING')return 'badge-recruiting'
+ if(st==='ACTIVE_NOT_RECRUITING'||st==='NOT_YET_RECRUITING'||st==='ENROLLING_BY_INVITATION')return 'badge-active'
+ if(st==='COMPLETED')return 'badge-done'
+ return 'badge-muted'
+}
 function trialsPage(){
  return pagehead('trials','按研究地点和试验阶段查登记记录。试验招募、药品批准与医保支付是不同的问题。')+`<div class="wrap block">
  <div class="between"><h2>临床试验追踪</h2><button class="btn outline" id="sync">联网刷新登记</button></div>
  <p id="syncState" role="status">本地快照 ${snapshot.checked} · ${Object.keys(registry).length} 种药物或研究代号。刷新只向 ClinicalTrials.gov 查询固定的登记号，仅本页生效。</p>
- <div class="filters">${keywords('药物、NCT 编号或研究城市')}${selector('phase','全部阶段',[1,2,3,4].map(n=>[n,n+' 期']))}${selector('state','全部状态',Object.entries(labels))}${selector('place','全球登记',[['cn','含中国大陆中心'],['results','已登记结果']])}</div>
- <div class="between"><strong role="status" id="found"></strong><a href="#approval" class="more" id="approvalLink">查看各地审批 ↓</a></div>
+ <div class="kpi-strip" aria-label="试验统计概览">
+  <div class="kpi-card accent"><small>匹配临床试验</small><span class="kpi-val" id="kpiTotal">0</span></div>
+  <div class="kpi-card"><small>药物 / 研究代号</small><span class="kpi-val" id="kpiDrugs">0</span></div>
+  <div class="kpi-card"><small>正在招募中</small><span class="kpi-val" id="kpiOpen">0</span></div>
+  <div class="kpi-card"><small>含中国大陆中心</small><span class="kpi-val" id="kpiCn">0</span></div>
+ </div>
+ <div class="filters">${keywords('药物、NCT 编号或研究城市')}${selector('phase','全部阶段',[1,2,3,4].map(n=>[n,n+' 期']))}${selector('state','全部状态',Object.entries(labels))}${selector('place','全球登记',[['cn','含中国大陆中心'],['results','已登记结果']])}${selector('sortTrials','默认排序',[['date','按更新时间排序'],['phase','按试验阶段排序']])}</div>
+ <div class="between"><strong role="status" id="found"></strong><div class="actions" style="margin:0"><button type="button" class="more" id="clearFilters" hidden>重置筛选</button><a href="#approval" class="more" id="approvalLink">查看各地审批 ↓</a></div></div>
  <p>状态为整项研究的登记信息，单个中心是否招募请向研究团队确认。展开可查原始标题与登记地区。</p><div id="matches"></div>
  <section id="approval" class="sub"><h2>各地白癜风适应证</h2><p>人工核对至 2026-12-27，不随试验刷新。仅收录下列可追溯条目。其余药物或地区的批准状态尚未核实，不能据此用药。</p>
  <div class="library">${approvals.map(([n,r,d,s])=>`<article><small>${r}</small><h3>${n}</h3><p>${d}</p>${cite(s)}</article>`).join('')}</div>
@@ -44,16 +56,31 @@ function trialsPage(){
 }
 function initTrials(id){
  const draw=()=>{
-  const key=$('#keywords').value.trim().toLowerCase(),phase=$('#phase').value,status=$('#state').value,place=$('#place').value
-  const found=current.trials.filter(t=>(!phase||t.phase.split('/').includes(phase))&&(!status||t.status===status)&&(place==='cn'?t.countries.includes('China'):place==='results'?t.results:true)&&[t.name,t.title,t.countries.join(' '),t.sites.map(x=>x.city+x.facility).join(" "),t.id].join(' ').toLowerCase().includes(key))
-  $('#found').textContent=`${found.length} 项研究 · ${new Set(found.map(t=>t.name)).size} 种药物或研究代号`
-  $('#matches').innerHTML=found.map(t=>`<details id="item${t.id}" ${id===t.id?'open':''}><summary><span>${esc(t.name)} <small>${t.phase} 期 · ${esc(labels[t.status]||t.status)}</small><small>${t.id}　${t.date} 更新 ${t.countries.includes('China')?' · 含中国大陆中心':''}</small></span></summary><p>${esc(t.title)}</p><p>登记地区　${esc(t.countries.join('、')||'未列出')}</p>${t.sites.length?'<div class="refs"><a href="#map/site'+t.id+'">查看这项试验的中国研究中心 →</a></div>':''}<div class="refs">${outside('https://clinicaltrials.gov/study/'+t.id,t.results?'查看登记结果':'核对登记与研究中心')}</div></details>`).join('')||'<p class="notice">已收录的项目中没有匹配项。试试放宽筛选条件。</p>'
+  const key=$('#keywords').value.trim().toLowerCase(),phase=$('#phase').value,status=$('#state').value,place=$('#place').value,sortBy=$('#sortTrials').value
+  let found=current.trials.filter(t=>(!phase||t.phase.split('/').includes(phase))&&(!status||t.status===status)&&(place==='cn'?t.countries.includes('China'):place==='results'?t.results:true)&&[t.name,t.title,t.countries.join(' '),t.sites.map(x=>x.city+x.facility).join(" "),t.id].join(' ').toLowerCase().includes(key))
+  if(sortBy==='date')found=[...found].sort((a,b)=>b.date.localeCompare(a.date))
+  else if(sortBy==='phase')found=[...found].sort((a,b)=>Math.max(...b.phase.split('/').map(Number))-Math.max(...a.phase.split('/').map(Number)))
+  const drugCount=new Set(found.map(t=>t.name)).size
+  const openCount=found.filter(t=>t.status==='RECRUITING').length
+  const cnCount=found.filter(t=>t.countries.includes('China')).length
+  $('#found').textContent=`${found.length} 项研究 · ${drugCount} 种药物或研究代号`
+  ui.animateNumber($('#kpiTotal'),found.length)
+  ui.animateNumber($('#kpiDrugs'),drugCount)
+  ui.animateNumber($('#kpiOpen'),openCount)
+  ui.animateNumber($('#kpiCn'),cnCount)
+  $('#clearFilters').hidden=!(key||phase||status||place||sortBy)
+  $('#matches').innerHTML=found.map(t=>`<details id="item${t.id}" ${id===t.id?'open':''}><summary><span>${esc(t.name)}<div class="badge-row"><span class="badge badge-phase">${esc(t.phase)} 期</span><span class="badge ${statusBadgeClass(t.status)}">${esc(labels[t.status]||t.status)}</span>${t.countries.includes('China')?'<span class="badge badge-cn">含中国大陆中心</span>':''}${t.results?'<span class="badge badge-done">已有结果</span>':''}</div><small>${t.id}　${t.date} 更新</small></span></summary><p>${esc(t.title)}</p><p>登记地区　${esc(t.countries.join('、')||'未列出')}</p>${t.sites.length?'<div class="refs"><a href="#map/site'+t.id+'">查看这项试验的中国研究中心 →</a></div>':''}<div class="refs">${outside('https://clinicaltrials.gov/study/'+t.id,t.results?'查看登记结果':'核对登记与研究中心')}</div></details>`).join('')||'<p class="notice">已收录的项目中没有匹配项。试试放宽筛选条件。</p>'
  }
  $('.filters').oninput=draw
- $('#approvalLink').onclick=e=>{e.preventDefault();$('#approval').scrollIntoView()}
+ $('#clearFilters').onclick=()=>{
+  for(const id of ['keywords','phase','state','place','sortTrials'])$('#'+id).value=''
+  draw()
+ }
+ $('#approvalLink').onclick=e=>{e.preventDefault();$('#approval').scrollIntoView({behavior:'smooth'})}
  const btn=$('#sync'),msg=$('#syncState')
  btn.onclick=async()=>{
   btn.disabled=true;msg.textContent='正在核对登记号与状态…'
+  const loadingToast=ui.toast('正在联网核对临床试验…',{type:'loading',id:'trials-sync',duration:0})
   try{
    const trials=await getTrials()
    if(!btn.isConnected)return
@@ -61,9 +88,13 @@ function initTrials(id){
    if(trials.some(t=>current.trials.find(o=>o.id===t.id)?.date>t.date))throw Error('stale')
    current={checked:new Date().toISOString().slice(0,10),trials}
    msg.textContent=`${current.checked} 已联网核对，${changed.length} 项登记日期变化。仅本次打开期间有效，审批信息仍需人工复核。`
+   ui.toast('临床试验登记已核对',{type:'success',id:'trials-sync',description:`${changed.length} 项登记日期有变化`})
    draw()
-  }catch{msg.textContent=`无法完成全部核对，保留 ${current.checked} 的数据。请查看单项原始登记。`}
-  finally{btn.disabled=false}
+  }catch{
+   msg.textContent=`无法完成全部核对，保留 ${current.checked} 的数据。请查看单项原始登记。`
+   ui.toast('联网核对未完成',{type:'error',id:'trials-sync',description:`已保留 ${current.checked} 的本地快照`})
+  }
+  finally{btn.disabled=false;if(loadingToast&&loadingToast.classList.contains('toast-loading'))ui.dismissToast(loadingToast)}
  }
  if(current!==snapshot)msg.textContent=`本次联网查询日期 ${current.checked}，关闭或刷新网页后恢复内置快照。`
  draw()

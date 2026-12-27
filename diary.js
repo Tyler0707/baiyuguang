@@ -84,6 +84,7 @@ const diary=(()=>{
  window.addEventListener('pageshow',e=>{if(e.persisted&&$('#journal'))init()})
  function backup(v){
   download('白与光-加密备份-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(v))
+  ui.toast('加密备份已下载',{type:'success',description:'请妥善保存文件与密码'})
  }
  async function init(){
   const el=$('#journal')
@@ -94,15 +95,16 @@ const diary=(()=>{
    if(!crypto.subtle)throw Error()
    const stored=await record()
    if(!box.isConnected)return
-   box.innerHTML=`<div class="safe"><h2>${stored?'解锁日记':'创建私人日记'}</h2>
+   box.innerHTML=`<div class="safe"><div class="privacy-pill">🔒 本地 AES-256 加密 · 数据不上传服务器</div><h2>${stored?'解锁日记':'创建私人日记'}</h2>
    <p>使用独立长密码。忘记密码无法恢复。更换浏览器、移动网页或清理浏览数据可能无法再读取记录，请定期导出加密备份。</p>
    <form id="unlock" autocomplete="off"><label>日记密码（至少 12 个字符）<input type="password" id="secret" minlength="12" maxlength="256" required autocomplete="off"></label>
    ${stored?'':'<label>再次输入密码<input id="repeat" type="password" required autocomplete="off"></label>'}
    <button class="btn">${stored?'解锁':'创建并打开'}</button></form>
    <details><summary>备份与恢复</summary><p>导入时需要备份对应的密码。恢复会替换现有日记，请先备份。下载的备份仍需妥善保管。</p>
    ${stored?'<button id="archive" class="more">下载当前加密备份</button>':''}
-   <form id="restore" autocomplete="off"><label>备份文件<input type="file" accept=".json" required></label><label>备份密码<input type="password" required autocomplete="off"></label><button class="btn outline">验证并恢复</button></form></details>
+   <form id="restore" autocomplete="off"><div class="dropzone" id="restoreZone"><label style="margin:0">备份文件（支持拖拽 .json 到此处）<input type="file" accept=".json" required></label><div class="dz-meta">支持点击选择或直接拖拽加密备份文件</div></div><label>备份密码<input type="password" required autocomplete="off"></label><button class="btn outline">验证并恢复</button></form></details>
    <p id="feedback" role="alert"></p></div><p>仅使用自己有权保存的照片，尽量避免人脸、姓名和单据。加密保护保存的数据，解锁时屏幕和内存中的内容仍然可见。</p>`
+   ui.bindDropzone($('#restoreZone'),{emptyText:'支持点击选择或直接拖拽加密备份文件'})
    if(stored)$('#archive').onclick=()=>backup(stored)
    box.onsubmit=async e=>{
     e.preventDefault()
@@ -141,16 +143,22 @@ const diary=(()=>{
  function show(message=''){
   const s=session,{box,entries}=s
   box.onsubmit=null
+  const totalCost=entries.reduce((n,r)=>n+Math.round(Number(r.cost)*100),0)/100
   box.innerHTML=`<div class="between"><h2>我的时间线</h2><button id="lock" class="btn outline">立即锁定</button></div>
+  <div class="kpi-strip" style="grid-template-columns:repeat(2,1fr)">
+   <div class="kpi-card accent"><small>已加密记录</small><span class="kpi-val" id="diaryCount">0</span></div>
+   <div class="kpi-card"><small>已填写费用合计</small><span class="kpi-val" id="diaryCost">¥0.00</span></div>
+  </div>
   <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button><button id="archive" class="more">导出加密备份</button></div>
   <p role="status">${message}</p><div id="editor"></div>
-  <p>${entries.length} 条记录 · 已填写费用合计 ¥${(entries.reduce((n,r)=>n+Math.round(Number(r.cost)*100),0)/100).toFixed(2)}</p>
   <div id="timeline">${entries.map((r,i)=>`<article class="entry"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
   <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?'复诊日期 '+esc(r.next):''}</p>
   <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button></div>
   ${r.photo?`<a href="#" data-zoom="${i}"><img alt="放大查看本次记录照片" src="${esc(r.photo)}"></a>`:''}</article>`).join('')||'<p>尚无记录。可以从第一次发现白斑或最近一次复诊开始。</p>'}</div>
   <button id="erase" class="sub">删除本机日记</button><p id="warning" role="alert"></p>`
-  $('#lock').onclick=lock
+  ui.animateNumber($('#diaryCount'),entries.length,{suffix:' 条'})
+  ui.animateNumber($('#diaryCost'),totalCost,{prefix:'¥',decimals:2})
+  $('#lock').onclick=()=>{lock();ui.toast('日记已锁定',{type:'info',duration:2200})}
   $('#archive').onclick=()=>backup(s.v)
   $('#addEntry').onclick=()=>editor(-1)
   $('#erase').onclick=async()=>{
@@ -177,6 +185,7 @@ const diary=(()=>{
    await record(s.v,next)
    if(s!==session)return
    s.v=next;s.entries=items;show('已加密保存。')
+   ui.toast('已加密保存',{type:'success',duration:2400})
   }catch(err){if(s===session){const warn=$('#warning');warn.textContent='未保存。'+err.message;warn.scrollIntoView()}}
   finally{s.busy=false}
  }
@@ -190,10 +199,11 @@ const diary=(()=>{
   <label>支出（元）<input name="cost" min="0" max="9999999" step="0.01" type="number"></label><label>下次复诊<input name="next" type="date"></label></div>
   <label>部位或标题<input name="area" maxlength="60" required></label>
   <label>变化、治疗经过或医生嘱咐<textarea name="note" maxlength="4000"></textarea></label>
-  <label>照片（可选，最长边压缩到 1400 像素）<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+  <div class="dropzone" id="photoZone"><label style="margin:0">照片（可选，支持拖拽，最长边压缩到 1400 像素）<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="dz-meta">支持 JPEG、PNG 或 WebP（12 MB 以内），仅本地加密保存</div><div class="dz-preview" hidden></div></div>
   ${r?.photo?'<label><input type="checkbox" name="drop"> 移除原照片</label>':''}
   <div class="actions"><button class="btn">加密保存</button><button type="button" id="dismiss">取消</button></div><p role="alert" id="formError"></p></form>`
   const f=$('#entryForm')
+  ui.bindDropzone($('#photoZone'),{emptyText:'支持 JPEG、PNG 或 WebP（12 MB 以内），仅本地加密保存'})
   if(r)for(const k of ['date','type','area','cost','next','note'])f.elements[k].value=r[k]
   $('#dismiss').onclick=()=>f.remove()
   f.scrollIntoView({block:'nearest'})

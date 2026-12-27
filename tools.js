@@ -47,6 +47,10 @@ function trialsPage(){
   <div class="kpi-card"><small>正在招募中</small><span class="kpi-val" id="kpiOpen">0</span></div>
   <div class="kpi-card"><small>含中国大陆中心</small><span class="kpi-val" id="kpiCn">0</span></div>
  </div>
+ <div class="pipeline" id="phasePipeline" aria-label="研发阶段快速筛选">
+  ${[1,2,3,4].map(n=>`<button type="button" class="pipe-step" data-pipe="${n}" aria-pressed="false"><small>临床 ${n} 期</small><strong id="pipe${n}">0 项</strong></button>`).join('')}
+  <button type="button" class="pipe-step approved" data-pipe="approved"><small>各地已获批</small><strong>${approvals.length} 条记录 ↓</strong></button>
+ </div>
  <div class="filters">${keywords('药物、NCT 编号或研究城市')}${selector('phase','全部阶段',[1,2,3,4].map(n=>[n,n+' 期']))}${selector('state','全部状态',Object.entries(labels))}${selector('place','全球登记',[['cn','含中国大陆中心'],['results','已登记结果']])}${selector('sortTrials','默认排序',[['date','按更新时间排序'],['phase','按试验阶段排序']])}</div>
  <div class="between"><strong role="status" id="found"></strong><div class="actions" style="margin:0"><button type="button" class="more" id="clearFilters" hidden>重置筛选</button><a href="#approval" class="more" id="approvalLink">查看各地审批 ↓</a></div></div>
  <p>状态为整项研究的登记信息，单个中心是否招募请向研究团队确认。展开可查原始标题与登记地区。</p><div id="matches"></div>
@@ -68,10 +72,23 @@ function initTrials(id){
   ui.animateNumber($('#kpiDrugs'),drugCount)
   ui.animateNumber($('#kpiOpen'),openCount)
   ui.animateNumber($('#kpiCn'),cnCount)
+  for(const n of [1,2,3,4]){
+   const cnt=current.trials.filter(t=>t.phase.split('/').includes(String(n))).length
+   if($('#pipe'+n))$('#pipe'+n).textContent=`${cnt} 项`
+   const b=$(`[data-pipe="${n}"]`)
+   if(b)b.setAttribute('aria-pressed',phase===String(n)?'true':'false')
+  }
   $('#clearFilters').hidden=!(key||phase||status||place||sortBy)
   $('#matches').innerHTML=found.map(t=>`<details id="item${t.id}" ${id===t.id?'open':''}><summary><span>${esc(t.name)}<div class="badge-row"><span class="badge badge-phase">${esc(t.phase)} 期</span><span class="badge ${statusBadgeClass(t.status)}">${esc(labels[t.status]||t.status)}</span>${t.countries.includes('China')?'<span class="badge badge-cn">含中国大陆中心</span>':''}${t.results?'<span class="badge badge-done">已有结果</span>':''}</div><small>${t.id}　${t.date} 更新</small></span></summary><p>${esc(t.title)}</p><p>登记地区　${esc(t.countries.join('、')||'未列出')}</p>${t.sites.length?'<div class="refs"><a href="#map/site'+t.id+'">查看这项试验的中国研究中心 →</a></div>':''}<div class="refs">${outside('https://clinicaltrials.gov/study/'+t.id,t.results?'查看登记结果':'核对登记与研究中心')}</div></details>`).join('')||'<p class="notice">已收录的项目中没有匹配项。试试放宽筛选条件。</p>'
  }
  $('.filters').oninput=draw
+ $('#phasePipeline').onclick=e=>{
+  const b=e.target.closest('[data-pipe]')
+  if(!b)return
+  if(b.dataset.pipe==='approved'){$('#approval').scrollIntoView({behavior:'smooth'});return}
+  $('#phase').value=$('#phase').value===b.dataset.pipe?'':b.dataset.pipe
+  draw()
+ }
  $('#clearFilters').onclick=()=>{
   for(const id of ['keywords','phase','state','place','sortTrials'])$('#'+id).value=''
   draw()
@@ -136,8 +153,18 @@ function initCases(id){
  if($('#item'+id))$('#item'+id).open=true
 }
 function centerSource(c){return c.url.includes('dayi.org.cn')?'第三方医院资料':c.region==='西藏'?'政府报道':'院方资料'}
+const geoZones={
+ 全部:null,
+ 华北:['北京','天津','河北','山西','内蒙古'],
+ 华东:['上海','江苏','浙江','安徽','福建','江西','山东'],
+ 华南:['广东','广西','海南'],
+ 华中:['河南','湖北','湖南'],
+ 西南:['重庆','四川','贵州','云南','西藏'],
+ 西北:['陕西','甘肃','青海','宁夏','新疆'],
+ 东北:['辽宁','吉林','黑龙江']
+}
 function mapPage(){
- return pagehead('map','中国大陆 31 个省级地区各选一家医院，供查找皮肤科线索。城市按大致方位排列，点选后可查院方或第三方资料。')+`<div class="wrap block"><div class="filters">${keywords('省份、城市或医院')}${selector('region','全部地区',centers.map(c=>[c.region,c.region]))}</div>
+ return pagehead('map','中国大陆 31 个省级地区各选一家医院，供查找皮肤科线索。城市按大致方位排列，点选后可查院方或第三方资料。')+`<div class="wrap block"><div class="chips" id="geoChips" style="margin-bottom:14px">${Object.keys(geoZones).map((z,i)=>`<button type="button" data-zone="${z}" aria-pressed="${i===0}">${z}</button>`).join('')}</div><div class="filters">${keywords('省份、城市或医院')}${selector('region','全部地区',centers.map(c=>[c.region,c.region]))}</div>
  <div class="atlas"><section class="tileMap"><small>城市示意 · 非等比例，北向上</small>${centers.map((c,i)=>`<button data-city="${i}" style="grid-column:${c.x};grid-row:${c.y}" title="${c.name}">${c.city}</button>`).join('')}</section><aside class="location" aria-live="polite"></aside></div>
  <p>医院名称及资料入口整理于 2026-12-27，不表示具备白癜风专病门诊或正在招募。外部地图按名称搜索，出发前请核对医院全名、院区和当日排班。本站不读取定位。</p>
  <section id="studySites" class="sub"><h2>试验登记中的中国研究中心</h2><p>下表独立于普通门诊目录。按登记原文列出机构名，同一中心可参与多个试验。登记可能过时，请先联系研究团队。</p>
@@ -156,10 +183,12 @@ function initMap(id){
  $('#studySites').oninput=showSites
  showSites()
  const region=$('#region'),query=$('#keywords')
+ let activeZone='全部'
  const draw=sel=>{
   let n=0,html=''
+  const zoneSet=geoZones[activeZone]
   centers.forEach((c,i)=>{
-   const ok=(!region.value||c.region===region.value)&&(c.city+c.region+c.name).includes(query.value.trim())
+   const ok=(!zoneSet||zoneSet.includes(c.region))&&(!region.value||c.region===region.value)&&(c.city+c.region+c.name).includes(query.value.trim())
    const dot=$('[data-city="'+i+'"]')
    dot.disabled=!ok
    if(ok){
@@ -175,7 +204,15 @@ function initMap(id){
   $('.location').innerHTML=c?`<small>${c.region} · ${c.city}</small><h2>${c.name}</h2><p>查找皮肤科或皮肤性病科，先确认是否接诊白癜风。不同院区可能分别排班。</p>
   <div class="refs">${outside(c.url,centerSource(c))}${outside('https://uri.amap.com/search?view=map&callnative=0&city='+encodeURIComponent(c.city)+'&keyword='+encodeURIComponent(c.name),'高德地图查院区')}</div><div class="actions" style="margin-top:16px"><button type="button" class="btn" data-copy-hospital="${esc(c.name)}">复制医院名</button><a href="#visit" class="btn outline">准备就诊问题</a></div>`:'暂无匹配，请缩短关键词或切换地区。'
  }
- $('.filters').oninput=()=>draw()
+ $('.filters').oninput=()=>{if(region.value){activeZone='全部';$('#geoChips').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===0?'true':'false'))}draw()}
+ $('#geoChips').onclick=e=>{
+  const b=e.target.closest('[data-zone]')
+  if(!b)return
+  activeZone=b.dataset.zone
+  region.value=''
+  $('#geoChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'))
+  draw()
+ }
  $('#main').onclick=e=>{
   const copyBtn=e.target.closest('[data-copy-hospital]')
   if(copyBtn){copyText(copyBtn.dataset.copyHospital,'已复制医院名称','可直接粘贴到微信挂号小程序搜索');return}

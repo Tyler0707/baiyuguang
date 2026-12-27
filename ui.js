@@ -198,7 +198,7 @@ const ui = (() => {
     }, { passive: true })
   }
 
-  // 5. Scroll progress bar & sticky header elevation
+  // 5. Scroll progress bar, sticky header elevation, and Back-to-Top button
   function initChrome() {
     const header = document.querySelector('header')
     let bar = document.getElementById('read-progress')
@@ -208,9 +208,21 @@ const ui = (() => {
       bar.setAttribute('aria-hidden', 'true')
       document.body.prepend(bar)
     }
+    let topBtn = document.getElementById('backTop')
+    if (!topBtn) {
+      topBtn = document.createElement('button')
+      topBtn.id = 'backTop'
+      topBtn.type = 'button'
+      topBtn.setAttribute('aria-label', '返回顶部')
+      topBtn.title = '返回顶部'
+      topBtn.textContent = '↑'
+      topBtn.onclick = () => window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' })
+      document.body.appendChild(topBtn)
+    }
     const onScroll = () => {
       const y = window.scrollY
       if (header) header.classList.toggle('scrolled', y > 8)
+      topBtn.classList.toggle('show', y > 460)
       const h = document.documentElement.scrollHeight - window.innerHeight
       bar.style.transform = `scaleX(${h > 240 ? Math.min(1, Math.max(0, y / h)) : 0})`
     }

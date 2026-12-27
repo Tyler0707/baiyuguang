@@ -222,8 +222,48 @@ select{font-size:17px;font-weight:600}
 .followup-banner strong{color:#8c4e14;font-size:15px}
 .followup-banner span{color:var(--muted);font-size:14px}
 .reading-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.toggle-all{font-size:14px;font-weight:600;color:var(--green);padding:6px 14px;border-radius:999px;border:1px solid #9ab8ab;background:white}
+.toggle-all{font-size:14px;font-weight:600;color:var(--green);padding:6px 14px;border-radius:999px;border:1px solid #9ab8ab;background:white;min-height:36px}
 .toggle-all:hover{background:#eef5f0;border-color:var(--green)}
+.presets{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
+.presets small{color:var(--muted);font-weight:600;margin-right:4px}
+.presets button{border:1px solid var(--hairline);background:#f5f8f3;border-radius:var(--radius-pill);padding:6px 13px;font-size:13.5px;font-weight:500;color:var(--ink)}
+.presets button:hover,.presets button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}
+
+/* Trials clinical phase pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0 20px}
+.pipe-step{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:var(--radius-md);border:1px solid var(--hairline);background:white;text-align:left;box-shadow:var(--shadow-sm)}
+.pipe-step small{font-size:12px;color:var(--muted);font-weight:600}
+.pipe-step strong{font-size:15px;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.pipe-step:hover{border-color:#8cb3a2;transform:translateY(-2px);box-shadow:var(--shadow-md);color:var(--ink)}
+.pipe-step[aria-pressed=true]{background:#e6f3ec;border-color:var(--green);box-shadow:0 0 0 2px rgba(31,106,86,.15)}
+.pipe-step[aria-pressed=true] strong{color:var(--green-dark)}
+.pipe-step.approved{background:#fdf6e7;border-color:rgba(180,130,60,.24)}
+.pipe-step.approved strong{color:#8c4e14}
+
+/* Visit custom question composer */
+.custom-q-form{display:flex;gap:10px;margin:16px 0 8px}
+.custom-q-form input{flex:1;min-width:0;background:white;padding:10px 13px;border:1px solid #9ab8ab;border-radius:var(--radius-md);font-size:15px}
+.custom-q-form input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(31,106,86,.12);outline:none}
+.custom-q-del{margin-left:auto;color:#994425;font-size:13px;padding:2px 8px;border-radius:6px;background:#faf0ec;flex-shrink:0}
+.custom-q-del:hover{background:#f3dad0}
+
+/* Support quote copy button */
+.quote-copy{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:5px 12px;border-radius:var(--radius-pill);border:1px solid #b5cabf;background:#f5f9f6;color:var(--green);font-size:13px;font-weight:600}
+.quote-copy:hover{background:var(--green);border-color:var(--green);color:white}
+
+/* Diary lightbox & Before/After photo comparison */
+dialog.photo-modal{border:0;border-radius:var(--radius-xl);padding:20px;width:min(94%,860px);max-height:90vh;background:var(--surface);color:var(--ink);box-shadow:var(--shadow-lg);overflow:auto}
+dialog.photo-modal::backdrop{background:rgba(14,34,28,.65);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.lightbox-img{display:block;max-width:100%;max-height:70vh;margin:14px auto 0;border-radius:var(--radius-md);border:1px solid var(--hairline)}
+.photo-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.photo-pair figure{margin:0;background:white;border:1px solid var(--hairline);border-radius:var(--radius-lg);padding:12px}
+.photo-pair img{width:100%;height:320px;object-fit:contain;background:#f4f7f4;border-radius:var(--radius-sm);display:block;margin-top:10px}
+.photo-pair figcaption{font-size:13.5px;color:var(--muted);margin-top:8px}
+
+/* Floating Back-to-Top button */
+#backTop{position:fixed;right:20px;bottom:84px;z-index:35;width:44px;height:44px;border-radius:50%;background:rgba(255,254,250,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid #a6c0b4;color:var(--green);box-shadow:var(--shadow-md);display:grid;place-items:center;font-size:19px;opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .22s var(--ease),transform .22s var(--ease),background-color .18s}
+#backTop.show{opacity:1;pointer-events:auto;transform:none}
+#backTop:hover{background:var(--green);color:white;border-color:var(--green)}
 .sub{margin:38px 0 14px}
 .choices{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:25px}
 .choices button{display:flex;align-items:center;gap:1em;text-align:left;border:1px solid var(--hairline);background:white;padding:14px 16px;border-radius:14px;box-shadow:var(--shadow-sm)}
@@ -367,6 +407,12 @@ button:disabled{opacity:.6;cursor:default}
   details{padding:14px 16px}
   #fields .compare>div{padding:12px 13px}
   .toast-host{right:14px;left:14px;bottom:14px;width:auto}
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .pipe-step.approved{grid-column:1/-1}
+  .photo-pair{grid-template-columns:1fr}
+  .photo-pair img{height:240px}
+  .custom-q-form{flex-direction:column}
+  #backTop{right:14px;bottom:76px}
 }
 @media(max-width:740px){
   .toolLinks a{flex-direction:column;font-size:12px;padding:7px 2px;gap:4px}
@@ -394,7 +440,12 @@ button:disabled{opacity:.6;cursor:default}
 }
 @media(max-width:370px){.intro .btn{font-size:13px;padding:8px 11px}.between .more svg{display:none}.tools{gap:3px}.hero h1{font-size:30px}}
 @media(prefers-reduced-motion:reduce){*,#main>*{transition:none!important;animation:none!important}}
-@media print{header,footer,.skip,.actions,#read-progress,.toast-host,#main:has(#paper)>:not(#paper){display:none!important}#paper{display:block;font:16px/2 sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}.toolLinks,#journal,#assessment{display:none!important}}
+@media print{
+  header,footer,.skip,.actions,#read-progress,.toast-host,#backTop,#main:has(#paper)>:not(#paper){display:none!important}
+  body{background:white;color:#111}
+  #paper{display:block;font:15px/1.95 "PingFang SC","Microsoft YaHei",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 0;border-top:2px solid #163b32}
+  .toolLinks,#journal,#assessment{display:none!important}
+}
 </style>
 
 </head>
@@ -2547,7 +2598,7 @@ const ui = (() => {
     }, { passive: true })
   }
 
-  // 5. Scroll progress bar & sticky header elevation
+  // 5. Scroll progress bar, sticky header elevation, and Back-to-Top button
   function initChrome() {
     const header = document.querySelector('header')
     let bar = document.getElementById('read-progress')
@@ -2557,9 +2608,21 @@ const ui = (() => {
       bar.setAttribute('aria-hidden', 'true')
       document.body.prepend(bar)
     }
+    let topBtn = document.getElementById('backTop')
+    if (!topBtn) {
+      topBtn = document.createElement('button')
+      topBtn.id = 'backTop'
+      topBtn.type = 'button'
+      topBtn.setAttribute('aria-label', '返回顶部')
+      topBtn.title = '返回顶部'
+      topBtn.textContent = '↑'
+      topBtn.onclick = () => window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' })
+      document.body.appendChild(topBtn)
+    }
     const onScroll = () => {
       const y = window.scrollY
       if (header) header.classList.toggle('scrolled', y > 8)
+      topBtn.classList.toggle('show', y > 460)
       const h = document.documentElement.scrollHeight - window.innerHeight
       bar.style.transform = `scaleX(${h > 240 ? Math.min(1, Math.max(0, y / h)) : 0})`
     }
@@ -2619,6 +2682,10 @@ function trialsPage(){
   <div class="kpi-card"><small>正在招募中</small><span class="kpi-val" id="kpiOpen">0</span></div>
   <div class="kpi-card"><small>含中国大陆中心</small><span class="kpi-val" id="kpiCn">0</span></div>
  </div>
+ <div class="pipeline" id="phasePipeline" aria-label="研发阶段快速筛选">
+  ${[1,2,3,4].map(n=>`<button type="button" class="pipe-step" data-pipe="${n}" aria-pressed="false"><small>临床 ${n} 期</small><strong id="pipe${n}">0 项</strong></button>`).join('')}
+  <button type="button" class="pipe-step approved" data-pipe="approved"><small>各地已获批</small><strong>${approvals.length} 条记录 ↓</strong></button>
+ </div>
  <div class="filters">${keywords('药物、NCT 编号或研究城市')}${selector('phase','全部阶段',[1,2,3,4].map(n=>[n,n+' 期']))}${selector('state','全部状态',Object.entries(labels))}${selector('place','全球登记',[['cn','含中国大陆中心'],['results','已登记结果']])}${selector('sortTrials','默认排序',[['date','按更新时间排序'],['phase','按试验阶段排序']])}</div>
  <div class="between"><strong role="status" id="found"></strong><div class="actions" style="margin:0"><button type="button" class="more" id="clearFilters" hidden>重置筛选</button><a href="#approval" class="more" id="approvalLink">查看各地审批 ↓</a></div></div>
  <p>状态为整项研究的登记信息，单个中心是否招募请向研究团队确认。展开可查原始标题与登记地区。</p><div id="matches"></div>
@@ -2640,10 +2707,23 @@ function initTrials(id){
   ui.animateNumber($('#kpiDrugs'),drugCount)
   ui.animateNumber($('#kpiOpen'),openCount)
   ui.animateNumber($('#kpiCn'),cnCount)
+  for(const n of [1,2,3,4]){
+   const cnt=current.trials.filter(t=>t.phase.split('/').includes(String(n))).length
+   if($('#pipe'+n))$('#pipe'+n).textContent=`${cnt} 项`
+   const b=$(`[data-pipe="${n}"]`)
+   if(b)b.setAttribute('aria-pressed',phase===String(n)?'true':'false')
+  }
   $('#clearFilters').hidden=!(key||phase||status||place||sortBy)
   $('#matches').innerHTML=found.map(t=>`<details id="item${t.id}" ${id===t.id?'open':''}><summary><span>${esc(t.name)}<div class="badge-row"><span class="badge badge-phase">${esc(t.phase)} 期</span><span class="badge ${statusBadgeClass(t.status)}">${esc(labels[t.status]||t.status)}</span>${t.countries.includes('China')?'<span class="badge badge-cn">含中国大陆中心</span>':''}${t.results?'<span class="badge badge-done">已有结果</span>':''}</div><small>${t.id}　${t.date} 更新</small></span></summary><p>${esc(t.title)}</p><p>登记地区　${esc(t.countries.join('、')||'未列出')}</p>${t.sites.length?'<div class="refs"><a href="#map/site'+t.id+'">查看这项试验的中国研究中心 →</a></div>':''}<div class="refs">${outside('https://clinicaltrials.gov/study/'+t.id,t.results?'查看登记结果':'核对登记与研究中心')}</div></details>`).join('')||'<p class="notice">已收录的项目中没有匹配项。试试放宽筛选条件。</p>'
  }
  $('.filters').oninput=draw
+ $('#phasePipeline').onclick=e=>{
+  const b=e.target.closest('[data-pipe]')
+  if(!b)return
+  if(b.dataset.pipe==='approved'){$('#approval').scrollIntoView({behavior:'smooth'});return}
+  $('#phase').value=$('#phase').value===b.dataset.pipe?'':b.dataset.pipe
+  draw()
+ }
  $('#clearFilters').onclick=()=>{
   for(const id of ['keywords','phase','state','place','sortTrials'])$('#'+id).value=''
   draw()
@@ -2708,8 +2788,18 @@ function initCases(id){
  if($('#item'+id))$('#item'+id).open=true
 }
 function centerSource(c){return c.url.includes('dayi.org.cn')?'第三方医院资料':c.region==='西藏'?'政府报道':'院方资料'}
+const geoZones={
+ 全部:null,
+ 华北:['北京','天津','河北','山西','内蒙古'],
+ 华东:['上海','江苏','浙江','安徽','福建','江西','山东'],
+ 华南:['广东','广西','海南'],
+ 华中:['河南','湖北','湖南'],
+ 西南:['重庆','四川','贵州','云南','西藏'],
+ 西北:['陕西','甘肃','青海','宁夏','新疆'],
+ 东北:['辽宁','吉林','黑龙江']
+}
 function mapPage(){
- return pagehead('map','中国大陆 31 个省级地区各选一家医院，供查找皮肤科线索。城市按大致方位排列，点选后可查院方或第三方资料。')+`<div class="wrap block"><div class="filters">${keywords('省份、城市或医院')}${selector('region','全部地区',centers.map(c=>[c.region,c.region]))}</div>
+ return pagehead('map','中国大陆 31 个省级地区各选一家医院，供查找皮肤科线索。城市按大致方位排列，点选后可查院方或第三方资料。')+`<div class="wrap block"><div class="chips" id="geoChips" style="margin-bottom:14px">${Object.keys(geoZones).map((z,i)=>`<button type="button" data-zone="${z}" aria-pressed="${i===0}">${z}</button>`).join('')}</div><div class="filters">${keywords('省份、城市或医院')}${selector('region','全部地区',centers.map(c=>[c.region,c.region]))}</div>
  <div class="atlas"><section class="tileMap"><small>城市示意 · 非等比例，北向上</small>${centers.map((c,i)=>`<button data-city="${i}" style="grid-column:${c.x};grid-row:${c.y}" title="${c.name}">${c.city}</button>`).join('')}</section><aside class="location" aria-live="polite"></aside></div>
  <p>医院名称及资料入口整理于 2026-12-27，不表示具备白癜风专病门诊或正在招募。外部地图按名称搜索，出发前请核对医院全名、院区和当日排班。本站不读取定位。</p>
  <section id="studySites" class="sub"><h2>试验登记中的中国研究中心</h2><p>下表独立于普通门诊目录。按登记原文列出机构名，同一中心可参与多个试验。登记可能过时，请先联系研究团队。</p>
@@ -2728,10 +2818,12 @@ function initMap(id){
  $('#studySites').oninput=showSites
  showSites()
  const region=$('#region'),query=$('#keywords')
+ let activeZone='全部'
  const draw=sel=>{
   let n=0,html=''
+  const zoneSet=geoZones[activeZone]
   centers.forEach((c,i)=>{
-   const ok=(!region.value||c.region===region.value)&&(c.city+c.region+c.name).includes(query.value.trim())
+   const ok=(!zoneSet||zoneSet.includes(c.region))&&(!region.value||c.region===region.value)&&(c.city+c.region+c.name).includes(query.value.trim())
    const dot=$('[data-city="'+i+'"]')
    dot.disabled=!ok
    if(ok){
@@ -2747,7 +2839,15 @@ function initMap(id){
   $('.location').innerHTML=c?`<small>${c.region} · ${c.city}</small><h2>${c.name}</h2><p>查找皮肤科或皮肤性病科，先确认是否接诊白癜风。不同院区可能分别排班。</p>
   <div class="refs">${outside(c.url,centerSource(c))}${outside('https://uri.amap.com/search?view=map&callnative=0&city='+encodeURIComponent(c.city)+'&keyword='+encodeURIComponent(c.name),'高德地图查院区')}</div><div class="actions" style="margin-top:16px"><button type="button" class="btn" data-copy-hospital="${esc(c.name)}">复制医院名</button><a href="#visit" class="btn outline">准备就诊问题</a></div>`:'暂无匹配，请缩短关键词或切换地区。'
  }
- $('.filters').oninput=()=>draw()
+ $('.filters').oninput=()=>{if(region.value){activeZone='全部';$('#geoChips').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===0?'true':'false'))}draw()}
+ $('#geoChips').onclick=e=>{
+  const b=e.target.closest('[data-zone]')
+  if(!b)return
+  activeZone=b.dataset.zone
+  region.value=''
+  $('#geoChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'))
+  draw()
+ }
  $('#main').onclick=e=>{
   const copyBtn=e.target.closest('[data-copy-hospital]')
   if(copyBtn){copyText(copyBtn.dataset.copyHospital,'已复制医院名称','可直接粘贴到微信挂号小程序搜索');return}
@@ -2834,6 +2934,7 @@ const diary=(()=>{
  }
  function stop(){
   clearTimeout(timer)
+  for(const id of ['photoLightbox','photoCompare']){const d=$('#'+id);if(d){if(d.open)d.close();d.replaceChildren()}}
   if(session){session.key=null;session.entries=null;session=null}
   $('#journal')?.replaceChildren()
  }
@@ -2925,29 +3026,75 @@ const diary=(()=>{
    }
   }catch{box.innerHTML='<p>无法使用安全存储。请用新版 Edge 或 Chrome 打开下载的网页，并允许本地存储。不会改用明文保存。</p>'}
  }
+ function exportIcs(dateStr,summary){
+  const dt=dateStr.replace(/-/g,'')
+  const d=new Date(dateStr+'T00:00:00');d.setDate(d.getDate()+1)
+  const nextDt=d.toISOString().slice(0,10).replace(/-/g,'')
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z')
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BaiYuGuang//Followup//CN','BEGIN:VEVENT',`UID:byg-${dt}-${Math.random().toString(36).slice(2,8)}@local`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${dt}`,`DTEND;VALUE=DATE:${nextDt}`,`SUMMARY:皮肤科复诊提醒（${summary||'白与光'}）`,'DESCRIPTION:记得携带「白与光」就诊清单与既往检查记录。','END:VEVENT','END:VCALENDAR'].join('\r\n')
+  const link=document.createElement('a')
+  link.download=`复诊提醒-${dateStr}.ics`
+  link.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}))
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  ui.toast('复诊日历文件已导出',{type:'success',description:'打开 .ics 文件即可添加到手机或电脑日历'})
+ }
+ function openPhotoLightbox(r){
+  let dlg=$('#photoLightbox')
+  if(!dlg){dlg=document.createElement('dialog');dlg.id='photoLightbox';dlg.className='photo-modal';document.body.appendChild(dlg)}
+  dlg.innerHTML=`<div class="between"><strong>${esc(r.date)} · ${esc(r.area)}</strong><button type="button" class="toggle-all" id="closeLightbox">关闭</button></div><img class="lightbox-img" alt="放大查看本次记录照片" src="${esc(r.photo)}">${r.note?`<p style="margin-top:12px">${esc(r.note)}</p>`:''}`
+  dlg.querySelector('#closeLightbox').onclick=()=>dlg.close()
+  dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
+  dlg.showModal()
+ }
+ function openPhotoCompare(entries){
+  const withPhoto=entries.map((r,i)=>({r,i})).filter(x=>x.r.photo)
+  if(withPhoto.length<2)return
+  let dlg=$('#photoCompare')
+  if(!dlg){dlg=document.createElement('dialog');dlg.id='photoCompare';dlg.className='photo-modal';document.body.appendChild(dlg)}
+  let left=withPhoto.length-1,right=0
+  const renderPair=()=>{
+   const L=withPhoto[left].r,R=withPhoto[right].r
+   dlg.innerHTML=`<div class="between"><strong>照片前后对比</strong><button type="button" class="toggle-all" id="closeCompare">关闭</button></div>
+   <div class="photo-pair">
+    <figure><label><small>较早记录</small><select id="cmpLeft">${withPhoto.map((x,k)=>`<option value="${k}" ${k===left?'selected':''}>${esc(x.r.date)} · ${esc(x.r.area)}</option>`).join('')}</select></label><img alt="对比照片左" src="${esc(L.photo)}"><figcaption>${esc(L.type)}${L.note?' · '+esc(L.note.slice(0,80)):''}</figcaption></figure>
+    <figure><label><small>近期记录</small><select id="cmpRight">${withPhoto.map((x,k)=>`<option value="${k}" ${k===right?'selected':''}>${esc(x.r.date)} · ${esc(x.r.area)}</option>`).join('')}</select></label><img alt="对比照片右" src="${esc(R.photo)}"><figcaption>${esc(R.type)}${R.note?' · '+esc(R.note.slice(0,80)):''}</figcaption></figure>
+   </div>`
+   dlg.querySelector('#closeCompare').onclick=()=>dlg.close()
+   dlg.querySelector('#cmpLeft').onchange=e=>{left=+e.target.value;renderPair()}
+   dlg.querySelector('#cmpRight').onchange=e=>{right=+e.target.value;renderPair()}
+  }
+  dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
+  renderPair()
+  dlg.showModal()
+ }
  function show(message=''){
   const s=session,{box,entries}=s
   box.onsubmit=null
   const totalCost=entries.reduce((n,r)=>n+Math.round(Number(r.cost)*100),0)/100
   const todayStr=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)
-  const upcoming=entries.map(r=>r.next).filter(d=>d&&d>=todayStr).sort()[0]
+  const upcomingEntry=entries.filter(r=>r.next&&r.next>=todayStr).sort((a,b)=>a.next.localeCompare(b.next))[0]
+  const upcoming=upcomingEntry?.next
   const daysLeft=upcoming?Math.round((new Date(upcoming+'T00:00:00')-new Date(todayStr+'T00:00:00'))/86400000):null
+  const photoCount=entries.filter(r=>r.photo).length
   box.innerHTML=`<div class="between"><h2>我的时间线</h2><button id="lock" class="btn outline">立即锁定</button></div>
   <div class="kpi-strip" style="grid-template-columns:repeat(2,1fr)">
    <div class="kpi-card accent"><small>已加密记录</small><span class="kpi-val" id="diaryCount">0</span></div>
    <div class="kpi-card"><small>已填写费用合计</small><span class="kpi-val" id="diaryCost">¥0.00</span></div>
   </div>
-  ${upcoming?`<div class="followup-banner"><strong>📅 下次复诊：${esc(upcoming)}</strong><span>${daysLeft===0?'就在今天，别忘带就诊清单':'还有 '+daysLeft+' 天'}</span></div>`:''}
-  <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button><button id="archive" class="more">导出加密备份</button></div>
+  ${upcoming?`<div class="followup-banner"><div><strong>📅 下次复诊：${esc(upcoming)}</strong> <span>${daysLeft===0?'就在今天，别忘带就诊清单':'还有 '+daysLeft+' 天'}</span></div><button type="button" class="toggle-all" id="exportNextIcs">加入日历 .ics</button></div>`:''}
+  <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button>${photoCount>=2?'<button type="button" class="btn outline" id="comparePhotos">对比两张照片</button>':''}<button id="archive" class="more">导出加密备份</button></div>
   <p role="status">${message}</p><div id="editor"></div>
   ${entries.length?`<div class="chips" id="diaryChips" style="margin:14px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
   <div id="timeline">${entries.map((r,i)=>`<article class="entry" data-etype="${esc(r.type)}"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
   <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?'复诊日期 '+esc(r.next):''}</p>
-  <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button></div>
+  <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button>${r.next?`　<button type="button" data-ics="${i}">日历提醒</button>`:''}</div>
   ${r.photo?`<a href="#" data-zoom="${i}"><img alt="放大查看本次记录照片" src="${esc(r.photo)}"></a>`:''}</article>`).join('')||'<p>尚无记录。可以从第一次发现白斑或最近一次复诊开始。</p>'}</div>
   <button id="erase" class="sub">删除本机日记</button><p id="warning" role="alert"></p>`
   ui.animateNumber($('#diaryCount'),entries.length,{suffix:' 条'})
   ui.animateNumber($('#diaryCost'),totalCost,{prefix:'¥',decimals:2})
+  if($('#exportNextIcs'))$('#exportNextIcs').onclick=()=>exportIcs(upcoming,upcomingEntry.area)
+  if($('#comparePhotos'))$('#comparePhotos').onclick=()=>openPhotoCompare(entries)
   if($('#diaryChips'))$('#diaryChips').onclick=e=>{
    const b=e.target.closest('[data-dtype]')
    if(!b)return
@@ -2968,7 +3115,8 @@ const diary=(()=>{
    if(!t||s.busy)return
    e.preventDefault()
    if(t.dataset.edit)editor(+t.dataset.edit)
-   if(t.dataset.zoom)t.closest('.entry').classList.toggle('zoom')
+   if(t.dataset.zoom)openPhotoLightbox(entries[+t.dataset.zoom])
+   if(t.dataset.ics)exportIcs(entries[+t.dataset.ics].next,entries[+t.dataset.ics].area)
    if(t.dataset.remove&&confirm('删除这条记录及其照片？'))save(s,entries.filter((_,i)=>i!==+t.dataset.remove))
   }
  }
@@ -3213,10 +3361,26 @@ function toggleMenu(open){$('#nav').classList.toggle('open',open);$('#menu').set
 $('#menu').onclick=()=>toggleMenu(!$('#nav').classList.contains('open'))
 document.addEventListener('click',e=>{if(!e.target.closest('#menu'))toggleMenu(false)})
 const selected=new Set()
-let note='', pair=[0,3]
+let note='', pair=[0,3], customQuestions=[]
+const VISIT_KEY='baiyuguang-visit-draft-v1'
+function loadVisitDraft(){
+ try{
+  const raw=sessionStorage.getItem(VISIT_KEY)
+  if(!raw)return
+  const d=JSON.parse(raw)
+  if(Array.isArray(d.selected))d.selected.forEach(i=>{if(Number.isInteger(i))selected.add(i)})
+  if(typeof d.note==='string')note=d.note
+  if(Array.isArray(d.custom))customQuestions=d.custom.filter(x=>typeof x==='string'&&x.trim()).slice(0,20)
+ }catch{}
+}
+function saveVisitDraft(){
+ try{sessionStorage.setItem(VISIT_KEY,JSON.stringify({selected:[...selected],note,custom:customQuestions}))}catch{}
+}
+loadVisitDraft()
 const questions=[...prompts,...options.map(o=>o[5])]
 function counter(bump){
- $('.listLink').innerHTML=icon('list')+'就诊清单'+(selected.size?` <b${bump?' class="bump"':''}>${selected.size}</b>`:'')
+ const total=selected.size+customQuestions.length
+ $('.listLink').innerHTML=icon('list')+'就诊清单'+(total?` <b${bump?' class="bump"':''}>${total}</b>`:'')
  if(bump)setTimeout(()=>$('.listLink b')?.classList.remove('bump'),220)
 }
 function cite(ids){return `<div class="refs">${ids.split(' ').map(k=>`<a target="_blank" rel="noopener noreferrer" href="${sources[k][1]}">${sources[k][0]} ↗</a>`).join('')}</div>`}
@@ -3242,21 +3406,36 @@ async function copyText(text,title,desc=''){
  }catch{ui.toast('复制失败，请手动选择复制',{type:'error'})}
 }
 function read(k,idx){
- return pagehead(k,intros[k])+`<div class="narrow block"><div class="reading-bar">${k==='stories'?'<a href="#cases" class="btn outline">查阅治疗案例库 →</a>':'<small>共 '+articles[k].length+' 篇导读</small>'}<button type="button" class="toggle-all" data-toggle-all="open">展开全部</button></div>${articles[k].map(([title,a,b,r],i)=>`<details id="item${i}" ${i===idx?'open':''}><summary>${title}</summary><p>${a}</p><p>${b}</p>${cite(r)}</details>`).join('')}<div class="actions"><a href="#${k==='support'?'life':'treatment'}" class="btn">${k==='support'?'日常生活':'比较治疗方案'} ${icon('arrow')}</a><a class="btn outline" href="#visit">准备就诊清单</a></div></div>`
+ const chars=articles[k].reduce((n,[t,a,b])=>n+t.length+a.length+b.length,0)
+ const mins=Math.max(1,Math.round(chars/380))
+ return pagehead(k,intros[k])+`<div class="narrow block"><div class="reading-bar">${k==='stories'?'<a href="#cases" class="btn outline">查阅治疗案例库 →</a>':`<small>共 ${articles[k].length} 篇导读 · 预计阅读约 ${mins} 分钟</small>`}<button type="button" class="toggle-all" data-toggle-all="open">展开全部</button></div>${articles[k].map(([title,a,b,r],i)=>{
+  const m=k==='support'?(a+b).match(/「([^」]{6,})」/):null
+  return `<details id="item${i}" ${i===idx?'open':''}><summary>${title}</summary><p>${a}</p><p>${b}</p>${m?`<button type="button" class="quote-copy" data-copy-quote="${esc(m[1])}">复制这句表达</button>`:''}${cite(r)}</details>`
+ }).join('')}<div class="actions"><a href="#${k==='support'?'life':'treatment'}" class="btn">${k==='support'?'日常生活':'比较治疗方案'} ${icon('arrow')}</a><a class="btn outline" href="#visit">准备就诊清单</a></div></div>`
 }
 function newsPage(){
  return pagehead('research','选编更新至 2026 年 12 月 27 日。先看资料类型和适用地区，再看结论。')+`<div class="narrow block"><a class="more" href="#trials">筛选全球临床试验与各地获批信息 →</a><br><div class="chips">${['全部','中国大陆','美国','临床试验'].map((t,i)=>`<button data-filter="${i}" aria-pressed="${!i}">${t}</button>`).join('')}</div>${news.map(([d,t,h,a,b,r],i)=>`<article class="news" id="item${i}"><small>${d}　 ·　${t}</small><h2>${h}</h2><p>${a}</p><p class="limit">${b}</p>${cite(r)}</article>`).join('')}<div class="aside"><h3>想查询一项正在进行的试验？</h3><p>在注册库检索「白癜风」或 vitiligo，查看研究阶段、机构、入组条件和更新时间。登记不代表已证实有效，招募状态请联系研究团队确认。</p><div class="refs"><a href="https://www.chictr.org.cn/index.html" target="_blank" rel="noopener">中国临床试验注册中心 ↗</a><a href="https://clinicaltrials.gov/search?cond=Vitiligo" target="_blank" rel="noopener">ClinicalTrials.gov ↗</a></div></div></div>`
 }
 function qbox(i){return `<label class="q"><input type="checkbox" data-id="${i}" ${selected.has(i)?'checked':''}>${questions[i]}</label>`}
+const treatmentPresets=[
+ ['外用激素 vs NB-UVB 光疗',0,3],
+ ['他克莫司 vs 芦可替尼乳膏',1,2],
+ ['NB-UVB vs 308 准分子激光',3,4],
+ ['局部用药 vs 观察护理遮盖',0,8]
+]
 function treatment(){
  return pagehead('treatment','任选两项并排阅读。各方案的目标和证据不同，排列顺序不代表优先级。请和皮肤科医生确认适用性。')+
- `<div class="wrap block"><div class="compare-bar"><div class="compare"><label><div class="compare-label"><small>方案 A</small><span class="badge badge-recruiting" id="kindA"></span></div><select aria-label="方案A" data-side="0">${options.map(([t],i)=>`<option value="${i}" ${i===pair[0]?'selected':''}>${t}</option>`).join('')}</select></label><button type="button" class="swap-btn" id="swapCompare" title="互换方案 A 与 B" aria-label="互换方案 A 与 B">⇄</button><label><div class="compare-label side-b"><small>方案 B</small><span class="badge badge-active" id="kindB"></span></div><select aria-label="方案B" data-side="1">${options.map(([t],i)=>`<option value="${i}" ${i===pair[1]?'selected':''}>${t}</option>`).join('')}</select></label></div></div><div id="fields"></div>
+ `<div class="wrap block"><div class="presets" aria-label="常见对比组合"><small>常见对比：</small>${treatmentPresets.map(([label,a,b],i)=>`<button type="button" data-preset="${i}" aria-pressed="${pair[0]===a&&pair[1]===b}">${label}</button>`).join('')}</div><div class="compare-bar"><div class="compare"><label><div class="compare-label"><small>方案 A</small><span class="badge badge-recruiting" id="kindA"></span></div><select aria-label="方案A" data-side="0">${options.map(([t],i)=>`<option value="${i}" ${i===pair[0]?'selected':''}>${t}</option>`).join('')}</select></label><button type="button" class="swap-btn" id="swapCompare" title="互换方案 A 与 B" aria-label="互换方案 A 与 B">⇄</button><label><div class="compare-label side-b"><small>方案 B</small><span class="badge badge-active" id="kindB"></span></div><select aria-label="方案B" data-side="1">${options.map(([t],i)=>`<option value="${i}" ${i===pair[1]?'selected':''}>${t}</option>`).join('')}</select></label></div></div><div id="fields"></div>
  <div class="actions"><a href="#visit" class="btn">查看就诊清单 ${icon('arrow')}</a><a class="more" href="#research">查阅研究进展 ${icon('arrow')}</a></div>
  <h2 class="sub">全部治疗与护理选择</h2><div class="choices">${options.map(([title,kind],i)=>`<button data-option="${i}"><small>${kind}</small><b>${title}</b>${icon('arrow')}</button>`).join('')}</div><p>点选条目可将它放在左栏。费用受地区、治疗面积和医保政策影响，可用清单向医院确认。本站仅列部分选择，不提供处方、剂量或自行照光参数。</p></div>`
 }
 function fields(){
  if($('#kindA'))$('#kindA').textContent=options[pair[0]][1]
  if($('#kindB'))$('#kindB').textContent=options[pair[1]][1]
+ document.querySelectorAll('[data-preset]').forEach((b,i)=>{
+  const [,a,bIdx]=treatmentPresets[i]
+  b.setAttribute('aria-pressed',pair[0]===a&&pair[1]===bIdx?'true':'false')
+ })
  $('#fields').innerHTML=['目标与适用情境','时间与就诊安排','风险与局限','勾选以加入就诊清单','资料来源'].map((label,i)=>`<h3>${label}</h3><div class="compare">${pair.map(n=>`<div>${i===3?qbox(n+prompts.length):i===4?cite(options[n][6]):(i===0?`<strong class="fullName">${options[n][0]}</strong>`:"")+options[n][i+2]}</div>`).join('')}</div>`).join('')
  document.querySelectorAll('select').forEach((s,i)=>s.value=pair[i])
 }
@@ -3266,16 +3445,33 @@ function pick(n,side){
  fields()
 }
 function visit(){
- return pagehead('visit','选出你最想问的问题。内容仅在当前页面内存中保留，刷新或关闭前请复制或导出。')+`<section class="narrow block"><div class="between"><h2>看诊时想问</h2><div class="actions" style="margin:0"><button type="button" class="toggle-all" id="pickStarter">勾选初诊常问</button><strong id="count" aria-live="polite">已选 ${selected.size} 条</strong></div></div>
+ const total=selected.size+customQuestions.length
+ return pagehead('visit','选出或写下你最想问的问题。内容仅在当前标签页会话内暂存，关闭前请复制或导出。')+`<section class="narrow block"><div class="between"><h2>看诊时想问</h2><div class="actions" style="margin:0"><button type="button" class="toggle-all" id="pickStarter">勾选初诊常问</button><strong id="count" aria-live="polite">已选 ${total} 条</strong></div></div>
  ${prompts.map((_,i)=>qbox(i)).join('')}<h3 class="sub">关于具体方案</h3><p>从<a href="#treatment">治疗对比页</a>勾选的问题会出现在这里。</p>
  ${options.map((_,i)=>i+prompts.length).filter(i=>selected.has(i)).map(qbox).join('')}
+ <h3 class="sub">自己想额外问医生的问题</h3>
+ <div class="custom-q-form"><input type="text" id="customQInput" maxlength="160" autocomplete="off" placeholder="例如：近期备孕/哺乳需要注意什么？"><button type="button" class="btn outline" id="addCustomQ">＋ 添加到清单</button></div>
+ ${customQuestions.map((q,i)=>`<div class="q"><span>✓</span><span>${esc(q)}</span><button type="button" class="custom-q-del" data-del-custom="${i}">移除</button></div>`).join('')}
  <h3 class="sub"><label for="note">补充记录</label></h3><textarea id="note" maxlength="2000" autocomplete="off" placeholder="例如首次发现的时间、近期变化、用过的药和自己的顾虑。不必填写姓名和联系方式。"></textarea>
  <p>导出文件为明文，请妥善保管。共用设备上请留意下载记录。</p>
  <div class="actions"><button class="btn" id="copyList">一键复制清单</button><button class="btn outline" id="save">导出清单 .txt</button><button id="print" class="btn outline">打印清单</button><button id="reset">清空</button></div><p id="status" role="status"></p>${cite('mayo')}</section><pre id="paper"></pre>`
 }
 function output(){
- if(!selected.size&&!note.trim()){$('#status').textContent="请先勾选问题或填写补充记录。";return ''}
- return ['白与光 · 皮肤科就诊清单','',...[...selected].map((i,n)=>`${n+1}. ${questions[i]}`),'',note.trim()?'补充记录\n'+note:'','医生建议与复诊时间：\n\n\n'].join('\n')
+ if(!selected.size&&!customQuestions.length&&!note.trim()){$('#status').textContent="请先勾选问题、添加自定义问题或填写补充记录。";return ''}
+ const today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)
+ const allQ=[...[...selected].map(i=>questions[i]),...customQuestions]
+ return [
+  `白与光 · 皮肤科就诊清单（${today}）`,
+  '========================================',
+  '',
+  ...allQ.map((q,n)=>`☐ ${n+1}. ${q}`),
+  '',
+  note.trim()?'【补充记录】\n'+note.trim()+'\n':'',
+  '【医生建议与复诊时间】',
+  '________________________________________',
+  '________________________________________',
+  '下次复诊日期：__________________________'
+ ].join('\n')
 }
 function resourcePage(){
  return pagehead('resources','筛选感兴趣的内容，点标题在新窗口打开原始资料。各机构的服务地区和资格以其公告为准。')+
@@ -3335,6 +3531,13 @@ function setCmdActive(idx){
  })
  items[cmdActive]?.scrollIntoView({block:'nearest'})
 }
+const quickActions=[
+ ['visit','','准备皮肤科就诊清单'],
+ ['diary','','打开私人加密日记'],
+ ['treatment','','并排对比两种治疗方案'],
+ ['trials','','追踪全球临床试验与新药'],
+ ['map','','查找全国公立医院皮肤科']
+]
 function results(){
  const s=input.value.trim().toLowerCase().replace('308nm','308').replace('照光','光疗').replace('女朋友','伴侣').replace('男朋友','伴侣').replace('传不传染','传染').replace('白斑病','白癜风')
  const list=index.filter(([k,i,r])=>(pages[k]+(k==='support'?'伴侣 家属 陪伴 爱人 恋爱':'')+r.join(' ')).toLowerCase().includes(s))
@@ -3346,7 +3549,8 @@ function results(){
   if(!groups.has(g))groups.set(g,[])
   groups.get(g).push(item)
  }
- $('#results').innerHTML=[...groups.entries()].map(([g,items])=>`<div class="cmd-group">${g}（${items.length}）</div>`+items.map(([k,i,r])=>`<a role="option" href="#${k}${i!==''?'/'+i:''}"><span class="cmd-title">${esc(r[0])}</span><small>${pages[k]}</small></a>`).join('')).join('')
+ const quickHtml=!s?`<div class="cmd-group">快捷操作</div>`+quickActions.map(([k,i,label])=>`<a role="option" href="#${k}"><span class="cmd-title">${label}</span><small>${pages[k]}</small></a>`).join(''):''
+ $('#results').innerHTML=quickHtml+[...groups.entries()].map(([g,items])=>`<div class="cmd-group">${g}（${items.length}）</div>`+items.map(([k,i,r])=>`<a role="option" href="#${k}${i!==''?'/'+i:''}"><span class="cmd-title">${esc(r[0])}</span><small>${pages[k]}</small></a>`).join('')).join('')
  setCmdActive(0)
 }
 function openCommand(){input.value='';results();if(!modal.open)modal.showModal();input.focus()}
@@ -3375,17 +3579,39 @@ document.addEventListener('change',e=>{
  if(t.matches('[data-id]')){
   const n=+t.dataset.id
   if(t.checked)selected.add(n);else selected.delete(n)
+  saveVisitDraft()
   counter(true)
-  if($('#count')){$('#count').textContent=`已选 ${selected.size} 条`;$('#status').textContent=''}
-  else ui.toast(t.checked?`已加入就诊清单（共 ${selected.size} 条）`:'已从就诊清单移除',{type:t.checked?'success':'info',duration:2600,id:'visit-toggle',action:t.checked?{label:'查看清单',onClick:()=>{location.hash='visit'}}:null})
+  const total=selected.size+customQuestions.length
+  if($('#count')){$('#count').textContent=`已选 ${total} 条`;$('#status').textContent=''}
+  else ui.toast(t.checked?`已加入就诊清单（共 ${total} 条）`:'已从就诊清单移除',{type:t.checked?'success':'info',duration:2600,id:'visit-toggle',action:t.checked?{label:'查看清单',onClick:()=>{location.hash='visit'}}:null})
  }
 })
-document.addEventListener('input',e=>{if(e.target.id==='note')note=e.target.value})
+document.addEventListener('input',e=>{if(e.target.id==='note'){note=e.target.value;saveVisitDraft()}})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.id==='customQInput'){e.preventDefault();$('#addCustomQ')?.click()}
+})
 document.addEventListener('click',e=>{
  const btn=e.target.closest('button'),a=e.target.closest('a')
  if(a&&a.getAttribute('href')?.startsWith('#')&&a.hash&&a.hash===location.hash&&a.hash!=='#main'){e.preventDefault();render()}
  if(!btn)return
  if(btn.id==='swapCompare'){pair.reverse();fields();ui.toast('已互换方案 A 与方案 B',{type:'info',duration:1800,id:'compare-pick'})}
+ if(btn.hasAttribute('data-preset')){
+  const [label,a,b]=treatmentPresets[+btn.dataset.preset]
+  pair=[a,b];fields()
+  ui.toast(`已切换对比：${label}`,{type:'info',duration:2000,id:'compare-pick'})
+ }
+ if(btn.hasAttribute('data-copy-quote')){copyText(btn.dataset.copyQuote,'已复制表达示例','可以按你们平常说话的语气微调')}
+ if(btn.id==='addCustomQ'){
+  const val=$('#customQInput')?.value.trim()
+  if(!val){ui.toast('请先输入想问医生的问题',{type:'info'});return}
+  if(customQuestions.length>=20){ui.toast('最多添加 20 条自定义问题',{type:'info'});return}
+  customQuestions.push(val);saveVisitDraft();render()
+  ui.toast('已添加到就诊清单',{type:'success',duration:2200})
+ }
+ if(btn.hasAttribute('data-del-custom')){
+  customQuestions.splice(+btn.dataset.delCustom,1);saveVisitDraft();render()
+  ui.toast('已移除该条问题',{type:'info',duration:1800})
+ }
  if(btn.hasAttribute('data-toggle-all')){
   const open=btn.dataset.toggleAll==='open'
   document.querySelectorAll('#main details:not([hidden])').forEach(d=>d.open=open)
@@ -3394,7 +3620,7 @@ document.addEventListener('click',e=>{
  }
  if(btn.id==='pickStarter'){
   for(let i=0;i<Math.min(5,prompts.length);i++)selected.add(i)
-  render()
+  saveVisitDraft();render()
   ui.toast('已勾选 5 条初诊常问问题',{type:'success',description:'可继续增删或直接复制带去门诊'})
  }
  if(btn.id==='copyList'){const text=output();if(text)copyText(text,'就诊清单已复制','可直接粘贴到微信或手机备忘录')}
@@ -3407,7 +3633,7 @@ document.addEventListener('click',e=>{
   document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',b===btn))
   document.querySelectorAll('.news').forEach((el,i)=>el.hidden=![true,i===0||i===2,i===1,i>2][+btn.dataset.filter])
  }
- if(btn.id==='reset'&&confirm('清空本页选项和补充记录？')){selected.clear();note='';render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
+ if(btn.id==='reset'&&confirm('清空本页选项和补充记录？')){selected.clear();note='';customQuestions=[];try{sessionStorage.removeItem(VISIT_KEY)}catch{};render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
  if(btn.id==='print'&&output()){$('#paper').textContent=output();window.print()}
  if(btn.id==='save'&&output()){
   const link=document.createElement('a')

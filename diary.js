@@ -67,6 +67,7 @@ const diary=(()=>{
  }
  function stop(){
   clearTimeout(timer)
+  for(const id of ['photoLightbox','photoCompare']){const d=$('#'+id);if(d){if(d.open)d.close();d.replaceChildren()}}
   if(session){session.key=null;session.entries=null;session=null}
   $('#journal')?.replaceChildren()
  }
@@ -158,29 +159,75 @@ const diary=(()=>{
    }
   }catch{box.innerHTML='<p>无法使用安全存储。请用新版 Edge 或 Chrome 打开下载的网页，并允许本地存储。不会改用明文保存。</p>'}
  }
+ function exportIcs(dateStr,summary){
+  const dt=dateStr.replace(/-/g,'')
+  const d=new Date(dateStr+'T00:00:00');d.setDate(d.getDate()+1)
+  const nextDt=d.toISOString().slice(0,10).replace(/-/g,'')
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z')
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BaiYuGuang//Followup//CN','BEGIN:VEVENT',`UID:byg-${dt}-${Math.random().toString(36).slice(2,8)}@local`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${dt}`,`DTEND;VALUE=DATE:${nextDt}`,`SUMMARY:皮肤科复诊提醒（${summary||'白与光'}）`,'DESCRIPTION:记得携带「白与光」就诊清单与既往检查记录。','END:VEVENT','END:VCALENDAR'].join('\r\n')
+  const link=document.createElement('a')
+  link.download=`复诊提醒-${dateStr}.ics`
+  link.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}))
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  ui.toast('复诊日历文件已导出',{type:'success',description:'打开 .ics 文件即可添加到手机或电脑日历'})
+ }
+ function openPhotoLightbox(r){
+  let dlg=$('#photoLightbox')
+  if(!dlg){dlg=document.createElement('dialog');dlg.id='photoLightbox';dlg.className='photo-modal';document.body.appendChild(dlg)}
+  dlg.innerHTML=`<div class="between"><strong>${esc(r.date)} · ${esc(r.area)}</strong><button type="button" class="toggle-all" id="closeLightbox">关闭</button></div><img class="lightbox-img" alt="放大查看本次记录照片" src="${esc(r.photo)}">${r.note?`<p style="margin-top:12px">${esc(r.note)}</p>`:''}`
+  dlg.querySelector('#closeLightbox').onclick=()=>dlg.close()
+  dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
+  dlg.showModal()
+ }
+ function openPhotoCompare(entries){
+  const withPhoto=entries.map((r,i)=>({r,i})).filter(x=>x.r.photo)
+  if(withPhoto.length<2)return
+  let dlg=$('#photoCompare')
+  if(!dlg){dlg=document.createElement('dialog');dlg.id='photoCompare';dlg.className='photo-modal';document.body.appendChild(dlg)}
+  let left=withPhoto.length-1,right=0
+  const renderPair=()=>{
+   const L=withPhoto[left].r,R=withPhoto[right].r
+   dlg.innerHTML=`<div class="between"><strong>照片前后对比</strong><button type="button" class="toggle-all" id="closeCompare">关闭</button></div>
+   <div class="photo-pair">
+    <figure><label><small>较早记录</small><select id="cmpLeft">${withPhoto.map((x,k)=>`<option value="${k}" ${k===left?'selected':''}>${esc(x.r.date)} · ${esc(x.r.area)}</option>`).join('')}</select></label><img alt="对比照片左" src="${esc(L.photo)}"><figcaption>${esc(L.type)}${L.note?' · '+esc(L.note.slice(0,80)):''}</figcaption></figure>
+    <figure><label><small>近期记录</small><select id="cmpRight">${withPhoto.map((x,k)=>`<option value="${k}" ${k===right?'selected':''}>${esc(x.r.date)} · ${esc(x.r.area)}</option>`).join('')}</select></label><img alt="对比照片右" src="${esc(R.photo)}"><figcaption>${esc(R.type)}${R.note?' · '+esc(R.note.slice(0,80)):''}</figcaption></figure>
+   </div>`
+   dlg.querySelector('#closeCompare').onclick=()=>dlg.close()
+   dlg.querySelector('#cmpLeft').onchange=e=>{left=+e.target.value;renderPair()}
+   dlg.querySelector('#cmpRight').onchange=e=>{right=+e.target.value;renderPair()}
+  }
+  dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
+  renderPair()
+  dlg.showModal()
+ }
  function show(message=''){
   const s=session,{box,entries}=s
   box.onsubmit=null
   const totalCost=entries.reduce((n,r)=>n+Math.round(Number(r.cost)*100),0)/100
   const todayStr=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)
-  const upcoming=entries.map(r=>r.next).filter(d=>d&&d>=todayStr).sort()[0]
+  const upcomingEntry=entries.filter(r=>r.next&&r.next>=todayStr).sort((a,b)=>a.next.localeCompare(b.next))[0]
+  const upcoming=upcomingEntry?.next
   const daysLeft=upcoming?Math.round((new Date(upcoming+'T00:00:00')-new Date(todayStr+'T00:00:00'))/86400000):null
+  const photoCount=entries.filter(r=>r.photo).length
   box.innerHTML=`<div class="between"><h2>我的时间线</h2><button id="lock" class="btn outline">立即锁定</button></div>
   <div class="kpi-strip" style="grid-template-columns:repeat(2,1fr)">
    <div class="kpi-card accent"><small>已加密记录</small><span class="kpi-val" id="diaryCount">0</span></div>
    <div class="kpi-card"><small>已填写费用合计</small><span class="kpi-val" id="diaryCost">¥0.00</span></div>
   </div>
-  ${upcoming?`<div class="followup-banner"><strong>📅 下次复诊：${esc(upcoming)}</strong><span>${daysLeft===0?'就在今天，别忘带就诊清单':'还有 '+daysLeft+' 天'}</span></div>`:''}
-  <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button><button id="archive" class="more">导出加密备份</button></div>
+  ${upcoming?`<div class="followup-banner"><div><strong>📅 下次复诊：${esc(upcoming)}</strong> <span>${daysLeft===0?'就在今天，别忘带就诊清单':'还有 '+daysLeft+' 天'}</span></div><button type="button" class="toggle-all" id="exportNextIcs">加入日历 .ics</button></div>`:''}
+  <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button>${photoCount>=2?'<button type="button" class="btn outline" id="comparePhotos">对比两张照片</button>':''}<button id="archive" class="more">导出加密备份</button></div>
   <p role="status">${message}</p><div id="editor"></div>
   ${entries.length?`<div class="chips" id="diaryChips" style="margin:14px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
   <div id="timeline">${entries.map((r,i)=>`<article class="entry" data-etype="${esc(r.type)}"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
   <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?'复诊日期 '+esc(r.next):''}</p>
-  <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button></div>
+  <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button>${r.next?`　<button type="button" data-ics="${i}">日历提醒</button>`:''}</div>
   ${r.photo?`<a href="#" data-zoom="${i}"><img alt="放大查看本次记录照片" src="${esc(r.photo)}"></a>`:''}</article>`).join('')||'<p>尚无记录。可以从第一次发现白斑或最近一次复诊开始。</p>'}</div>
   <button id="erase" class="sub">删除本机日记</button><p id="warning" role="alert"></p>`
   ui.animateNumber($('#diaryCount'),entries.length,{suffix:' 条'})
   ui.animateNumber($('#diaryCost'),totalCost,{prefix:'¥',decimals:2})
+  if($('#exportNextIcs'))$('#exportNextIcs').onclick=()=>exportIcs(upcoming,upcomingEntry.area)
+  if($('#comparePhotos'))$('#comparePhotos').onclick=()=>openPhotoCompare(entries)
   if($('#diaryChips'))$('#diaryChips').onclick=e=>{
    const b=e.target.closest('[data-dtype]')
    if(!b)return
@@ -201,7 +248,8 @@ const diary=(()=>{
    if(!t||s.busy)return
    e.preventDefault()
    if(t.dataset.edit)editor(+t.dataset.edit)
-   if(t.dataset.zoom)t.closest('.entry').classList.toggle('zoom')
+   if(t.dataset.zoom)openPhotoLightbox(entries[+t.dataset.zoom])
+   if(t.dataset.ics)exportIcs(entries[+t.dataset.ics].next,entries[+t.dataset.ics].area)
    if(t.dataset.remove&&confirm('删除这条记录及其照片？'))save(s,entries.filter((_,i)=>i!==+t.dataset.remove))
   }
  }

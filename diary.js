@@ -171,32 +171,7 @@ const diary=(()=>{
   }catch{box.innerHTML='<p>无法使用安全存储。请用新版 Edge 或 Chrome 打开下载的网页，并允许本地存储。不会改用明文保存。</p>'}
  }
  function exportIcs(dateStr,summary){
-  const [y,m,d]=dateStr.split('-').map(Number)
-  if(!y||!m||!d||Number.isNaN(Date.UTC(y,m-1,d)))return
-  const pad=n=>String(n).padStart(2,'0')
-  const dt=`${y}${pad(m)}${pad(d)}`
-  const end=new Date(Date.UTC(y,m-1,d+1))
-  const nextDt=`${end.getUTCFullYear()}${pad(end.getUTCMonth()+1)}${pad(end.getUTCDate())}`
-  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z')
-  const escIcs=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n')
-  const fold=line=>{
-   const out=[];let cur='',bytes=0
-   for(const ch of line){const b=encoder.encode(ch).length;if(bytes+b>73){out.push(cur);cur=' '+ch;bytes=1+b}else{cur+=ch;bytes+=b}}
-   out.push(cur);return out.join('\r\n')
-  }
-  const ics=[
-   'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BaiYuGuang//Followup//CN','CALSCALE:GREGORIAN','METHOD:PUBLISH',
-   'BEGIN:VEVENT',`UID:byg-${dt}-${Math.random().toString(36).slice(2,8)}@local`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${dt}`,`DTEND;VALUE=DATE:${nextDt}`,
-   fold('SUMMARY:'+escIcs('皮肤科复诊提醒'+(summary?`（${summary}）`:''))),
-   fold('DESCRIPTION:'+escIcs('记得携带就诊清单与既往检查记录。')),
-   'BEGIN:VALARM','ACTION:DISPLAY',fold('DESCRIPTION:'+escIcs('明天有皮肤科复诊，请确认就诊清单与病历资料')),'TRIGGER:-P1D','END:VALARM',
-   'END:VEVENT','END:VCALENDAR'
-  ].join('\r\n')+'\r\n'
-  const link=document.createElement('a')
-  link.download=`复诊提醒-${dateStr}.ics`
-  link.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}))
-  link.click()
-  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  if(!ui.downloadIcs({date:dateStr,title:'皮肤科复诊提醒'+(summary?`（${summary}）`:''),filename:`复诊提醒-${dateStr}.ics`}))return
   ui.toast('复诊日历文件已导出',{type:'success',description:'打开 .ics 文件即可添加到手机或电脑日历，含提前一天提醒'})
  }
  function openPhotoLightbox(r){
@@ -207,7 +182,7 @@ const diary=(()=>{
   dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
   dlg.showModal()
  }
- function openPhotoCompare(entries){
+ function openPhotoCompare(entries,initialArea=''){
   const withPhoto=entries.map((r,i)=>({r,i})).filter(x=>x.r.photo).sort((a,b)=>a.r.date.localeCompare(b.r.date)||b.i-a.i).map(x=>x.r)
   if(withPhoto.length<2)return
   const areaCounts=new Map()
@@ -215,11 +190,13 @@ const diary=(()=>{
   const pairableAreas=[...areaCounts.entries()].filter(([,n])=>n>=2).map(([a,n])=>({area:a,n}))
   let dlg=$('#photoCompare')
   if(!dlg){dlg=document.createElement('dialog');dlg.id='photoCompare';dlg.className='photo-modal cmp-modal';document.body.appendChild(dlg)}
-  let left=0,right=withPhoto.length-1,zoom=1,pos=50,fade=50,mode='overlay',areaFilter=''
+  const initFilter=(typeof initialArea==='string'&&(areaCounts.get(initialArea)||0)>=2)?initialArea:''
+  let left=0,right=0,zoom=1,pos=50,fade=50,mode='overlay',areaFilter=initFilter
   const pool=()=>withPhoto.filter(r=>!areaFilter||r.area===areaFilter)
+  right=pool().length-1
   const optionsHtml=sel=>pool().map((r,k)=>`<option value="${k}" ${k===sel?'selected':''}>${esc(r.date)} · ${esc(r.area)}</option>`).join('')
   dlg.innerHTML=`<div class="between"><strong>照片前后对比</strong><button type="button" class="toggle-all" id="closeCompare">关闭</button></div>
-  ${pairableAreas.length?`<label class="cmp-area-label"><small>只对比同一部位（避免拿手背和脸比）</small><select id="cmpAreaFilter"><option value="">全部有照片的部位</option>${pairableAreas.map(a=>`<option value="${esc(a.area)}">${esc(a.area)}（${a.n} 张）</option>`).join('')}</select></label>`:''}
+  ${pairableAreas.length?`<label class="cmp-area-label"><small>只对比同一部位（避免拿手背和脸比）</small><select id="cmpAreaFilter"><option value="" ${areaFilter===''?'selected':''}>全部有照片的部位</option>${pairableAreas.map(a=>`<option value="${esc(a.area)}" ${areaFilter===a.area?'selected':''}>${esc(a.area)}（${a.n} 张）</option>`).join('')}</select></label>`:''}
   <div class="photo-pair-selects">
    <label><small id="cmpLabelA">照片 A（左 / 底层）</small><select id="cmpLeft">${optionsHtml(left)}</select></label>
    <button type="button" class="swap-btn" id="cmpSwap" title="交换 A 与 B" aria-label="交换照片 A 与 B">⇄</button>
@@ -326,11 +303,13 @@ const diary=(()=>{
   <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button>${photoCount>=2?'<button type="button" class="btn outline" id="comparePhotos">对比两张照片</button>':''}<button id="archive" class="more">导出加密备份</button></div>
   <p class="backup-hint" id="backupHint" ${s.dirty?'':'hidden'}>💾 本次有尚未导出备份的新改动；换手机、换浏览器或清理数据前请先导出加密备份。</p>
   <p role="status">${message}</p><div id="editor"></div>
-  ${entries.length?`<div class="chips" id="diaryChips" style="margin:14px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
+  ${entries.length?`<div class="chips diary-view-chips" id="diaryViewChips" style="margin:14px 0 8px"><button type="button" data-dview="timeline" aria-pressed="true">时间线</button><button type="button" data-dview="area" aria-pressed="false">按部位汇总</button></div>`:''}
+  ${entries.length?`<div class="chips" id="diaryChips" style="margin:4px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
   <div id="timeline">${entries.map((r,i)=>`<article class="entry" data-etype="${esc(r.type)}"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
   <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?'复诊日期 '+esc(r.next):''}</p>
   <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button>${r.next?`　<button type="button" data-ics="${i}">日历提醒</button>`:''}</div>
   ${r.photo?`<a href="#" data-zoom="${i}"><img alt="放大查看本次记录照片" src="${esc(r.photo)}"></a>`:''}</article>`).join('')||'<p>尚无记录。可以从第一次发现白斑或最近一次复诊开始。</p>'}</div>
+  <div id="areaSummary" hidden></div>
   <details class="vault-settings"><summary>修改密码 · 带入就诊清单</summary>
    <form id="changePwForm" autocomplete="off"><h3>修改日记密码</h3><p class="form-note">验证当前解锁状态后，用新密码和盐重新加密全部记录。修改后旧密码失效，旧备份仍需旧密码打开。</p>
    <label>新密码（至少 12 个字符）<div class="pw-wrap"><input type="password" id="newPw" minlength="12" maxlength="256" required autocomplete="new-password"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="newPw">显示</span></div></label>
@@ -352,6 +331,52 @@ const diary=(()=>{
    $('#diaryChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))
    const t=b.dataset.dtype
    $('#timeline').querySelectorAll('.entry').forEach(el=>el.hidden=t!=='全部'&&el.dataset.etype!==t)
+  }
+  const areaGroups=()=>{
+   const map=new Map()
+   entries.forEach((r,i)=>{const key=(r.area||'').trim()||'（未填部位）';if(!map.has(key))map.set(key,[]);map.get(key).push({...r,_idx:i})})
+   return [...map.entries()].map(([area,items])=>{
+    items.sort((a,b)=>b.date.localeCompare(a.date))
+    const dates=items.map(r=>r.date).sort()
+    const cost=Math.round(items.reduce((n,r)=>n+(Number(r.cost)>0?Number(r.cost):0),0)*100)/100
+    const photoN=items.filter(r=>r.photo).length
+    const nexts=items.filter(r=>r.next).map(r=>r.next).sort()
+    const futureNext=nexts.find(d=>d>=todayStr)||nexts[nexts.length-1]||''
+    return {area,items,first:dates[0],last:dates[dates.length-1],cost,photoN,next:futureNext}
+   }).sort((a,b)=>b.last.localeCompare(a.last)||b.items.length-a.items.length)
+  }
+  const areaSummaryText=g=>{
+   const lines=[`【${g.area} · 随访小结】`,`共 ${g.items.length} 次记录（${g.first} 至 ${g.last}）`+(g.cost>0?`，累计支出 ¥${g.cost}`:'')+(g.next?`，下次复诊 ${g.next}`:'')]
+   g.items.slice(0,8).forEach(r=>{lines.push(`- ${r.date}｜${r.type}`+(r.note.trim()?`：${r.note.trim().replace(/\s+/g,' ').slice(0,120)}`:'')+(+r.cost>0?`（¥${r.cost}）`:''))})
+   if(g.items.length>8)lines.push(`（其余 ${g.items.length-8} 条见日记原文）`)
+   lines.push('（照片保留在本机，复诊时可现场出示）')
+   return lines.join('\n')
+  }
+  const renderAreaSummary=()=>{
+   const el=$('#areaSummary');if(!el)return
+   const groups=areaGroups()
+   el.innerHTML=groups.map((g,gi)=>{
+    const latest=g.items[0]
+    return `<article class="area-group"><div class="between area-group-head"><h3>${esc(g.area)}</h3><small>${g.items.length} 次记录 · ${esc(g.first)} ～ ${esc(g.last)}</small></div>
+    <p class="area-group-meta">${g.cost>0?`<span>累计支出 ¥${esc(g.cost)}</span>`:''}${g.next?`<span>下次复诊 ${esc(g.next)}</span>`:''}<span>${g.photoN?`照片 ${g.photoN} 张`:'暂无照片'}</span></p>
+    <p class="area-group-latest"><strong>最近（${esc(latest.date)} · ${esc(latest.type)}）：</strong>${latest.note.trim()?esc(latest.note.trim().slice(0,120)):'无文字备注'}</p>
+    <div class="area-group-actions"><button type="button" class="btn outline" data-area-cmp="${gi}" ${g.photoN>=2?'':'disabled'}>对比该部位照片</button><button type="button" class="more" data-area-copy="${gi}">复制部位小结</button></div></article>`
+   }).join('')
+  }
+  if($('#diaryViewChips'))$('#diaryViewChips').onclick=e=>{
+   const b=e.target.closest('[data-dview]');if(!b||s.busy)return
+   const mode=b.dataset.dview
+   $('#diaryViewChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))
+   if($('#diaryChips'))$('#diaryChips').hidden=mode!=='timeline'
+   $('#timeline').hidden=mode!=='timeline'
+   $('#areaSummary').hidden=mode!=='area'
+   if(mode==='area')renderAreaSummary()
+  }
+  $('#areaSummary').onclick=async e=>{
+   const b=e.target.closest('button');if(!b||s.busy||b.disabled)return
+   const groups=areaGroups()
+   if(b.dataset.areaCmp!==undefined){const g=groups[+b.dataset.areaCmp];if(g)openPhotoCompare(entries,g.area)}
+   if(b.dataset.areaCopy!==undefined){const g=groups[+b.dataset.areaCopy];if(!g)return;const ok=await ui.copyText(areaSummaryText(g));ui.toast(ok?'部位小结已复制':'复制失败，请重试',{type:ok?'success':'error',description:ok?'可直接粘贴给医生或家人，照片仍需现场出示':'',id:'area-copy'})}
   }
   $('#lock').onclick=()=>{lock();ui.toast('日记已锁定',{type:'info',duration:2200})}
   $('#archive').onclick=()=>{backup(s.v);s.dirty=false;syncBackupHint()}
@@ -382,7 +407,7 @@ const diary=(()=>{
    if(!entries.length)return
    if(!confirm('将把近期记录整理为文字摘要放入就诊清单（明文暂存于当前标签页），照片不会复制，日记随后自动锁定。确定继续吗？'))return
    const text=summaryText()
-   bringDiaryToVisit(text)
+   bringDiaryToVisit(text,upcoming||'')
   }
   $('#erase').onclick=async()=>{
    if(s.busy||!confirm('永久删除本浏览器内的加密日记？导出的文件需另行处理。'))return

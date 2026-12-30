@@ -23,7 +23,8 @@ Use this skill whenever creating or modifying any HTML, CSS, or UI JavaScript in
 - **Grid safety**: Any flex/scroll container (such as carousels or code blocks) placed inside a CSS Grid child must have `min-width: 0` on the grid item to prevent 320px horizontal overflow.
 - **Active chip contrast (`:hover`)**: `.chips button:hover` has specificity `(0,2,1)` and overrides `.chips [aria-pressed=true]` `(0,2,0)`. Always keep `.chips button[aria-pressed=true]:hover { background: var(--green-dark); color: #fff }` so hovering an active filter/mode chip never turns text green-on-green (invisible). Also avoid stacking single-item grid children with `grid-column: 1/-1` in the middle of DOM order on mobile; place A / swap / B explicitly on `grid-row: 1` with `grid-template-columns: minmax(0,1fr) 40px minmax(0,1fr)`.
 - **Photo compare layout**: Keep overlay, fade, and side-by-side modes inside the same `.cmp-stage` with `overflow:hidden` `.cmp-cell` wrappers around the two `<img>` nodes. Overlay: left of `--pos` is photo A (unclipped bottom), right is photo B (`clip-path: inset(0 0 0 var(--pos))` and `opacity:1`). Fade: `.cmp-cell-b` has `clip-path:none` and `opacity:var(--fade)`. Keep the total `<img>` count at 2. Update `#cmpLabelA` / `#cmpLabelB` per mode (no "左/右" wording in fade mode). `#cmpAreaFilter` lists only areas with ≥2 photos; mobile toolbar uses a 3-column equal chip grid and a compact stage (`min(32vh,250px)`) so captions fit without scrolling.
-- **Local calendar dates**: Use `ui.todayStr()` instead of `new Date().toISOString().slice(0,10)` for default dates, `max` attributes, countdowns, and filenames so UTC+8 early mornings (00:00–08:00) do not shift to yesterday. For `.ics` all-day events, compute `DTEND` via `Date.UTC(y, m-1, d+1)` (exclusive next day), escape `\ ; ,` newlines, and fold lines at ≤73 UTF-8 bytes.
+- **Local calendar dates & `.ics`**: Use `ui.todayStr()` instead of `new Date().toISOString().slice(0,10)` for default dates, `max` attributes, countdowns, and filenames so UTC+8 early mornings (00:00–08:00) do not shift to yesterday. For `.ics` all-day events, always go through `ui.buildIcs` / `ui.downloadIcs` (`ui.isValidYmd` round-trip check rejects Feb 31, `DTEND` is exclusive next day via `Date.UTC`, `\ ; ,` newlines escaped, lines folded at ≤73 UTF-8 bytes, `VALARM` `-P1D`). Never paste backticks inside JS template literals (use plain `.ics` text).
+- **Visit priority list markup**: Each item is `<li class="pq-entry">` wrapping `<div class="pq-item">` (which keeps only `.pq-num`, `.pq-text`, `.pq-ops`, `.pq-del` unchanged for tests) plus a sibling `.pq-ans-line` holding `[data-answer-for]` text input outside `.q`. Custom class `pq-custom` goes on the `<li>` only (never nested on inner `.pq-item`). On input, save state without re-rendering `#priorityBox` so focus stays; on mobile (≤740px) `.pq-ans-line` stacks tag above a full-width 44px input. In diary area-summary view, wrap meta phrases like `照片 N 张` in `white-space:nowrap` spans so they never split mid-phrase.
 - **Offline guarantee**: Never load remote fonts, icons, or CDN scripts on page load. Keep everything self-contained so `build.cjs` produces a 100% offline `白与光.html`.
 
 ## Step 3: Build & Functional Regression
@@ -38,12 +39,14 @@ node check-v4.cjs
 $env:GUIDE_FILE="白与光.html"; node check-v4.cjs; Remove-Item Env:GUIDE_FILE
 node check-v5.cjs
 $env:GUIDE_FILE="白与光.html"; node check-v5.cjs; Remove-Item Env:GUIDE_FILE
+node check-v6.cjs
+$env:GUIDE_FILE="白与光.html"; node check-v6.cjs; Remove-Item Env:GUIDE_FILE
 ```
 All viewport checks and interactive flows must pass with zero console errors, zero page errors, and zero unintended network requests.
 
 ## Step 4: Rendered Screenshot Visual Audit (Mandatory)
 1. Capture rendered screenshots of key pages (`home`, `treatment`, `trials`, `diary`, `map`) at both **desktop (`1440×900`)** and **mobile (`390×844`)** using Playwright into the scratch/temp directory.
-2. Also capture interactive states: `#search[open]` (empty and typed query), `.brief-card` (filled brief preview), `.pq-box` priority list, `.vault-settings[open]`, `#lastAreaRef` hint in `#entryForm`, and all three `#photoCompare` modes (`.cmp-stage.overlay`, `.cmp-stage.fade`, `.cmp-stage.side`) with `#cmpAreaFilter`, plus hovered active `.chips` buttons.
+2. Also capture interactive states: `#search[open]` (empty and typed query), `.brief-card` (filled brief preview), `.pq-entry` with filled `.pq-ans-input` answers, `#visitNextCard`, `.vault-settings[open]`, `#lastAreaRef` hint in `#entryForm`, `#areaSummary .area-group` cards, and all three `#photoCompare` modes (`.cmp-stage.overlay`, `.cmp-stage.fade`, `.cmp-stage.side`) with `#cmpAreaFilter`, plus hovered active `.chips` buttons.
 3. Inspect the screenshots directly using `Read` and check:
    - **Alignment**: Header items, cards, comparison columns, KPI cards, and badges align cleanly on their grid tracks.
    - **Whitespace & Breathing Room**: Generous margins around headings, sections, and cards; no cramped text or touching borders.

@@ -598,6 +598,44 @@ button:disabled{opacity:.6;cursor:default}
   .cmp-zoom{margin-left:auto}
   .cmp-stage{height:min(32vh,250px)}
 }
+
+/* v6: Doctor answer shorthand, next-visit ICS card, diary area summary */
+.pq-entry{background:white;border:1px solid var(--hairline);border-radius:12px;padding:10px 12px;min-width:0;box-shadow:var(--shadow-sm)}
+.pq-entry.pq-custom{border-color:rgba(201,114,44,.3);background:#fffdf8}
+.pq-entry .pq-item{border:0;padding:0;box-shadow:none;border-radius:0;background:transparent}
+.pq-entry .pq-item.pq-custom{border:0;background:transparent}
+.pq-ans-line{display:flex;align-items:center;gap:8px;margin-top:8px;padding-left:36px}
+.pq-ans-tag{font-size:12px;color:var(--muted);font-weight:600;flex-shrink:0}
+.pq-ans-tag.has-val{color:var(--green-dark)}
+.pq-ans-input{flex:1;min-width:0;width:100%;font-size:13.5px;padding:7px 10px;border-radius:9px;border:1px solid #c4d8cc;background:#fbfdfb;color:var(--ink);min-height:38px;font-weight:400}
+.pq-ans-input:focus{background:#fff;border-color:var(--green);box-shadow:0 0 0 3px rgba(31,106,86,.12);outline:none}
+.next-card{margin:20px 0 8px;padding:18px 20px;background:#f4f8f3;border:1px solid var(--hairline);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+.next-card h3{margin:0;font-size:19px}
+.next-card .picker-note{font-size:13.5px;margin:8px 0 10px;line-height:1.65}
+.next-grid{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:12px 16px}
+.next-grid label{display:block;font-size:13.5px;font-weight:600;color:var(--ink);min-width:0}
+.next-grid input{display:block;width:100%;min-width:0;margin-top:6px;background:white;padding:10px 12px;border:1px solid #9ab8ab;border-radius:11px;font-weight:400;font-size:15px;min-height:44px}
+.next-grid input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(31,106,86,.12);outline:none}
+.area-group{background:#fff;border:1px solid var(--hairline);border-radius:12px;padding:14px 16px;margin:0 0 10px;box-shadow:var(--shadow-sm)}
+.area-group-head h3{margin:0;font-size:16px;overflow-wrap:anywhere}
+.area-group-head small{color:var(--muted);font-size:12.5px}
+.area-group-meta{margin:6px 0;font-size:13px;color:var(--muted)}
+.area-group-meta span{display:inline-block;white-space:nowrap;margin-right:14px}
+.area-group-latest{margin:6px 0 10px;font-size:14px;line-height:1.6;color:var(--ink);overflow-wrap:anywhere}
+.area-group-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.area-group-actions .btn{padding:8px 14px;font-size:13.5px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.area-group-actions button:disabled{opacity:.45;cursor:not-allowed}
+.area-group-actions .more{font-size:13.5px;min-height:44px;display:inline-flex;align-items:center;padding:6px 8px}
+@media(max-width:740px){
+  .pq-entry{padding:10px}
+  .pq-ans-line{padding-left:34px;flex-direction:column;align-items:stretch;gap:4px}
+  .pq-ans-input{min-height:44px;font-size:14px;width:100%}
+  .next-card{padding:16px 14px}
+  .next-grid{grid-template-columns:1fr;gap:10px}
+  .area-group{padding:12px}
+  .area-group-head{flex-wrap:wrap;gap:2px 10px}
+  .area-group-actions .btn{width:100%}
+}
 </style>
 
 </head>
@@ -2795,7 +2833,65 @@ const ui = (() => {
     onScroll()
   }
 
-  return { toast, dismissToast, animateNumber, bindDropzone, bindCarousel, initChrome, todayStr }
+  function isValidYmd(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
+    const [y, m, d] = s.split('-').map(Number)
+    const dt = new Date(Date.UTC(y, m - 1, d))
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+  }
+
+  function buildIcs({ date, title = '皮肤科复诊提醒', description = '记得携带就诊清单与既往检查记录。', alarmText = '明天有皮肤科复诊，请确认就诊清单与病历资料' }) {
+    if (!isValidYmd(date)) return ''
+    const [y, m, d] = date.split('-').map(Number)
+    const pad = n => String(n).padStart(2, '0')
+    const dt = `${y}${pad(m)}${pad(d)}`
+    const end = new Date(Date.UTC(y, m - 1, d + 1))
+    const nextDt = `${end.getUTCFullYear()}${pad(end.getUTCMonth() + 1)}${pad(end.getUTCDate())}`
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
+    const escIcs = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+    const enc = new TextEncoder()
+    const fold = line => {
+      const out = []; let cur = '', bytes = 0
+      for (const ch of line) { const b = enc.encode(ch).length; if (bytes + b > 73) { out.push(cur); cur = ' ' + ch; bytes = 1 + b } else { cur += ch; bytes += b } }
+      out.push(cur); return out.join('\r\n')
+    }
+    return [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BaiYuGuang//Followup//CN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'BEGIN:VEVENT', `UID:byg-${dt}-${Math.random().toString(36).slice(2, 8)}@local`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${dt}`, `DTEND;VALUE=DATE:${nextDt}`,
+      fold('SUMMARY:' + escIcs(title)),
+      fold('DESCRIPTION:' + escIcs(description)),
+      'BEGIN:VALARM', 'ACTION:DISPLAY', fold('DESCRIPTION:' + escIcs(alarmText)), 'TRIGGER:-P1D', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'
+    ].join('\r\n') + '\r\n'
+  }
+
+  function downloadIcs(opts = {}) {
+    const ics = buildIcs(opts)
+    if (!ics) return false
+    const link = document.createElement('a')
+    link.download = opts.filename || `复诊提醒-${opts.date}.ics`
+    link.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }))
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+    return true
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext !== false) { await navigator.clipboard.writeText(text); return true }
+      throw new Error('fallback')
+    } catch {
+      try {
+        const ta = document.createElement('textarea')
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'
+        document.body.appendChild(ta); ta.select()
+        const ok = document.execCommand('copy'); ta.remove()
+        return ok
+      } catch { return false }
+    }
+  }
+
+  return { toast, dismissToast, animateNumber, bindDropzone, bindCarousel, initChrome, todayStr, isValidYmd, buildIcs, downloadIcs, copyText }
 })()
 </script>
 <script>
@@ -3204,32 +3300,7 @@ const diary=(()=>{
   }catch{box.innerHTML='<p>无法使用安全存储。请用新版 Edge 或 Chrome 打开下载的网页，并允许本地存储。不会改用明文保存。</p>'}
  }
  function exportIcs(dateStr,summary){
-  const [y,m,d]=dateStr.split('-').map(Number)
-  if(!y||!m||!d||Number.isNaN(Date.UTC(y,m-1,d)))return
-  const pad=n=>String(n).padStart(2,'0')
-  const dt=`${y}${pad(m)}${pad(d)}`
-  const end=new Date(Date.UTC(y,m-1,d+1))
-  const nextDt=`${end.getUTCFullYear()}${pad(end.getUTCMonth()+1)}${pad(end.getUTCDate())}`
-  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z')
-  const escIcs=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n')
-  const fold=line=>{
-   const out=[];let cur='',bytes=0
-   for(const ch of line){const b=encoder.encode(ch).length;if(bytes+b>73){out.push(cur);cur=' '+ch;bytes=1+b}else{cur+=ch;bytes+=b}}
-   out.push(cur);return out.join('\r\n')
-  }
-  const ics=[
-   'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BaiYuGuang//Followup//CN','CALSCALE:GREGORIAN','METHOD:PUBLISH',
-   'BEGIN:VEVENT',`UID:byg-${dt}-${Math.random().toString(36).slice(2,8)}@local`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${dt}`,`DTEND;VALUE=DATE:${nextDt}`,
-   fold('SUMMARY:'+escIcs('皮肤科复诊提醒'+(summary?`（${summary}）`:''))),
-   fold('DESCRIPTION:'+escIcs('记得携带就诊清单与既往检查记录。')),
-   'BEGIN:VALARM','ACTION:DISPLAY',fold('DESCRIPTION:'+escIcs('明天有皮肤科复诊，请确认就诊清单与病历资料')),'TRIGGER:-P1D','END:VALARM',
-   'END:VEVENT','END:VCALENDAR'
-  ].join('\r\n')+'\r\n'
-  const link=document.createElement('a')
-  link.download=`复诊提醒-${dateStr}.ics`
-  link.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}))
-  link.click()
-  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  if(!ui.downloadIcs({date:dateStr,title:'皮肤科复诊提醒'+(summary?`（${summary}）`:''),filename:`复诊提醒-${dateStr}.ics`}))return
   ui.toast('复诊日历文件已导出',{type:'success',description:'打开 .ics 文件即可添加到手机或电脑日历，含提前一天提醒'})
  }
  function openPhotoLightbox(r){
@@ -3240,7 +3311,7 @@ const diary=(()=>{
   dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
   dlg.showModal()
  }
- function openPhotoCompare(entries){
+ function openPhotoCompare(entries,initialArea=''){
   const withPhoto=entries.map((r,i)=>({r,i})).filter(x=>x.r.photo).sort((a,b)=>a.r.date.localeCompare(b.r.date)||b.i-a.i).map(x=>x.r)
   if(withPhoto.length<2)return
   const areaCounts=new Map()
@@ -3248,11 +3319,13 @@ const diary=(()=>{
   const pairableAreas=[...areaCounts.entries()].filter(([,n])=>n>=2).map(([a,n])=>({area:a,n}))
   let dlg=$('#photoCompare')
   if(!dlg){dlg=document.createElement('dialog');dlg.id='photoCompare';dlg.className='photo-modal cmp-modal';document.body.appendChild(dlg)}
-  let left=0,right=withPhoto.length-1,zoom=1,pos=50,fade=50,mode='overlay',areaFilter=''
+  const initFilter=(typeof initialArea==='string'&&(areaCounts.get(initialArea)||0)>=2)?initialArea:''
+  let left=0,right=0,zoom=1,pos=50,fade=50,mode='overlay',areaFilter=initFilter
   const pool=()=>withPhoto.filter(r=>!areaFilter||r.area===areaFilter)
+  right=pool().length-1
   const optionsHtml=sel=>pool().map((r,k)=>`<option value="${k}" ${k===sel?'selected':''}>${esc(r.date)} · ${esc(r.area)}</option>`).join('')
   dlg.innerHTML=`<div class="between"><strong>照片前后对比</strong><button type="button" class="toggle-all" id="closeCompare">关闭</button></div>
-  ${pairableAreas.length?`<label class="cmp-area-label"><small>只对比同一部位（避免拿手背和脸比）</small><select id="cmpAreaFilter"><option value="">全部有照片的部位</option>${pairableAreas.map(a=>`<option value="${esc(a.area)}">${esc(a.area)}（${a.n} 张）</option>`).join('')}</select></label>`:''}
+  ${pairableAreas.length?`<label class="cmp-area-label"><small>只对比同一部位（避免拿手背和脸比）</small><select id="cmpAreaFilter"><option value="" ${areaFilter===''?'selected':''}>全部有照片的部位</option>${pairableAreas.map(a=>`<option value="${esc(a.area)}" ${areaFilter===a.area?'selected':''}>${esc(a.area)}（${a.n} 张）</option>`).join('')}</select></label>`:''}
   <div class="photo-pair-selects">
    <label><small id="cmpLabelA">照片 A（左 / 底层）</small><select id="cmpLeft">${optionsHtml(left)}</select></label>
    <button type="button" class="swap-btn" id="cmpSwap" title="交换 A 与 B" aria-label="交换照片 A 与 B">⇄</button>
@@ -3359,11 +3432,13 @@ const diary=(()=>{
   <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button>${photoCount>=2?'<button type="button" class="btn outline" id="comparePhotos">对比两张照片</button>':''}<button id="archive" class="more">导出加密备份</button></div>
   <p class="backup-hint" id="backupHint" ${s.dirty?'':'hidden'}>💾 本次有尚未导出备份的新改动；换手机、换浏览器或清理数据前请先导出加密备份。</p>
   <p role="status">${message}</p><div id="editor"></div>
-  ${entries.length?`<div class="chips" id="diaryChips" style="margin:14px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
+  ${entries.length?`<div class="chips diary-view-chips" id="diaryViewChips" style="margin:14px 0 8px"><button type="button" data-dview="timeline" aria-pressed="true">时间线</button><button type="button" data-dview="area" aria-pressed="false">按部位汇总</button></div>`:''}
+  ${entries.length?`<div class="chips" id="diaryChips" style="margin:4px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
   <div id="timeline">${entries.map((r,i)=>`<article class="entry" data-etype="${esc(r.type)}"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
   <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?'复诊日期 '+esc(r.next):''}</p>
   <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button>${r.next?`　<button type="button" data-ics="${i}">日历提醒</button>`:''}</div>
   ${r.photo?`<a href="#" data-zoom="${i}"><img alt="放大查看本次记录照片" src="${esc(r.photo)}"></a>`:''}</article>`).join('')||'<p>尚无记录。可以从第一次发现白斑或最近一次复诊开始。</p>'}</div>
+  <div id="areaSummary" hidden></div>
   <details class="vault-settings"><summary>修改密码 · 带入就诊清单</summary>
    <form id="changePwForm" autocomplete="off"><h3>修改日记密码</h3><p class="form-note">验证当前解锁状态后，用新密码和盐重新加密全部记录。修改后旧密码失效，旧备份仍需旧密码打开。</p>
    <label>新密码（至少 12 个字符）<div class="pw-wrap"><input type="password" id="newPw" minlength="12" maxlength="256" required autocomplete="new-password"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="newPw">显示</span></div></label>
@@ -3385,6 +3460,52 @@ const diary=(()=>{
    $('#diaryChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))
    const t=b.dataset.dtype
    $('#timeline').querySelectorAll('.entry').forEach(el=>el.hidden=t!=='全部'&&el.dataset.etype!==t)
+  }
+  const areaGroups=()=>{
+   const map=new Map()
+   entries.forEach((r,i)=>{const key=(r.area||'').trim()||'（未填部位）';if(!map.has(key))map.set(key,[]);map.get(key).push({...r,_idx:i})})
+   return [...map.entries()].map(([area,items])=>{
+    items.sort((a,b)=>b.date.localeCompare(a.date))
+    const dates=items.map(r=>r.date).sort()
+    const cost=Math.round(items.reduce((n,r)=>n+(Number(r.cost)>0?Number(r.cost):0),0)*100)/100
+    const photoN=items.filter(r=>r.photo).length
+    const nexts=items.filter(r=>r.next).map(r=>r.next).sort()
+    const futureNext=nexts.find(d=>d>=todayStr)||nexts[nexts.length-1]||''
+    return {area,items,first:dates[0],last:dates[dates.length-1],cost,photoN,next:futureNext}
+   }).sort((a,b)=>b.last.localeCompare(a.last)||b.items.length-a.items.length)
+  }
+  const areaSummaryText=g=>{
+   const lines=[`【${g.area} · 随访小结】`,`共 ${g.items.length} 次记录（${g.first} 至 ${g.last}）`+(g.cost>0?`，累计支出 ¥${g.cost}`:'')+(g.next?`，下次复诊 ${g.next}`:'')]
+   g.items.slice(0,8).forEach(r=>{lines.push(`- ${r.date}｜${r.type}`+(r.note.trim()?`：${r.note.trim().replace(/\s+/g,' ').slice(0,120)}`:'')+(+r.cost>0?`（¥${r.cost}）`:''))})
+   if(g.items.length>8)lines.push(`（其余 ${g.items.length-8} 条见日记原文）`)
+   lines.push('（照片保留在本机，复诊时可现场出示）')
+   return lines.join('\n')
+  }
+  const renderAreaSummary=()=>{
+   const el=$('#areaSummary');if(!el)return
+   const groups=areaGroups()
+   el.innerHTML=groups.map((g,gi)=>{
+    const latest=g.items[0]
+    return `<article class="area-group"><div class="between area-group-head"><h3>${esc(g.area)}</h3><small>${g.items.length} 次记录 · ${esc(g.first)} ～ ${esc(g.last)}</small></div>
+    <p class="area-group-meta">${g.cost>0?`<span>累计支出 ¥${esc(g.cost)}</span>`:''}${g.next?`<span>下次复诊 ${esc(g.next)}</span>`:''}<span>${g.photoN?`照片 ${g.photoN} 张`:'暂无照片'}</span></p>
+    <p class="area-group-latest"><strong>最近（${esc(latest.date)} · ${esc(latest.type)}）：</strong>${latest.note.trim()?esc(latest.note.trim().slice(0,120)):'无文字备注'}</p>
+    <div class="area-group-actions"><button type="button" class="btn outline" data-area-cmp="${gi}" ${g.photoN>=2?'':'disabled'}>对比该部位照片</button><button type="button" class="more" data-area-copy="${gi}">复制部位小结</button></div></article>`
+   }).join('')
+  }
+  if($('#diaryViewChips'))$('#diaryViewChips').onclick=e=>{
+   const b=e.target.closest('[data-dview]');if(!b||s.busy)return
+   const mode=b.dataset.dview
+   $('#diaryViewChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))
+   if($('#diaryChips'))$('#diaryChips').hidden=mode!=='timeline'
+   $('#timeline').hidden=mode!=='timeline'
+   $('#areaSummary').hidden=mode!=='area'
+   if(mode==='area')renderAreaSummary()
+  }
+  $('#areaSummary').onclick=async e=>{
+   const b=e.target.closest('button');if(!b||s.busy||b.disabled)return
+   const groups=areaGroups()
+   if(b.dataset.areaCmp!==undefined){const g=groups[+b.dataset.areaCmp];if(g)openPhotoCompare(entries,g.area)}
+   if(b.dataset.areaCopy!==undefined){const g=groups[+b.dataset.areaCopy];if(!g)return;const ok=await ui.copyText(areaSummaryText(g));ui.toast(ok?'部位小结已复制':'复制失败，请重试',{type:ok?'success':'error',description:ok?'可直接粘贴给医生或家人，照片仍需现场出示':'',id:'area-copy'})}
   }
   $('#lock').onclick=()=>{lock();ui.toast('日记已锁定',{type:'info',duration:2200})}
   $('#archive').onclick=()=>{backup(s.v);s.dirty=false;syncBackupHint()}
@@ -3415,7 +3536,7 @@ const diary=(()=>{
    if(!entries.length)return
    if(!confirm('将把近期记录整理为文字摘要放入就诊清单（明文暂存于当前标签页），照片不会复制，日记随后自动锁定。确定继续吗？'))return
    const text=summaryText()
-   bringDiaryToVisit(text)
+   bringDiaryToVisit(text,upcoming||'')
   }
   $('#erase').onclick=async()=>{
    if(s.busy||!confirm('永久删除本浏览器内的加密日记？导出的文件需另行处理。'))return
@@ -3688,6 +3809,8 @@ const selected=new Set()
 let note='', pair=[0,3], customQuestions=[], qOrder=[]
 const emptyBrief=()=>({since:'',area:'',trend:'',treat:''})
 let brief=emptyBrief()
+let visitNext={date:'',label:''}
+const answers={}
 const briefTrends=['稳定，没明显变化','缓慢变大或变白','明显扩散','说不清楚']
 const briefLimits={since:40,area:60,trend:20,treat:100}
 const VISIT_KEY='baiyuguang-visit-draft-v1'
@@ -3702,10 +3825,19 @@ function loadVisitDraft(){
   if(Array.isArray(d.custom))customQuestions=d.custom.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,160)).slice(0,20)
   if(Array.isArray(d.order))qOrder=[...new Set(d.order.filter(i=>Number.isInteger(i)&&selected.has(i)))]
   if(d.brief&&typeof d.brief==='object')for(const k of Object.keys(briefLimits))if(typeof d.brief[k]==='string')brief[k]=d.brief[k].slice(0,briefLimits[k])
+  if(d.vnext&&typeof d.vnext==='object'){if(ui.isValidYmd(d.vnext.date))visitNext.date=d.vnext.date;if(typeof d.vnext.label==='string')visitNext.label=d.vnext.label.slice(0,40)}
+  if(d.answers&&typeof d.answers==='object'&&!Array.isArray(d.answers)){
+   for(const [k,v] of Object.entries(d.answers)){
+    if(Object.keys(answers).length>=60)break
+    if(typeof v!=='string'||!v.trim())continue
+    if(/^\d{1,2}$/.test(k)){if(selected.has(+k))answers[k]=v.slice(0,200)}
+    else if(/^c\d{1,2}$/.test(k)){if(+k.slice(1)<customQuestions.length)answers[k]=v.slice(0,200)}
+   }
+  }
  }catch{}
 }
 function saveVisitDraft(){
- try{sessionStorage.setItem(VISIT_KEY,JSON.stringify({selected:[...selected],note,custom:customQuestions,order:qOrder,brief}))}catch{}
+ try{sessionStorage.setItem(VISIT_KEY,JSON.stringify({selected:[...selected],note,custom:customQuestions,order:qOrder,brief,answers,vnext:visitNext}))}catch{}
 }
 loadVisitDraft()
 function orderedIds(){
@@ -3781,9 +3913,10 @@ function priorityHtml(){
  const ids=orderedIds()
  if(!ids.length&&!customQuestions.length)return `<div class="pq-empty">这里会按顺序列出你勾选的问题。点「勾选初诊常问」一键开始，或在下方勾选、添加自己的问题。</div>`
  const ops=(kind,key,idx,len)=>`<div class="pq-ops"><button type="button" data-${kind}="${key}" data-step="-1" aria-label="上移该问题" title="上移" ${idx===0?'disabled':''}>↑</button><button type="button" data-${kind}="${key}" data-step="1" aria-label="下移该问题" title="下移" ${idx===len-1?'disabled':''}>↓</button></div>`
- const rows=ids.map((id,k)=>`<li class="pq-item"><span class="pq-num">${k+1}</span><div class="pq-text">${esc(questions[id])}${id>=prompts.length?'<small class="pq-tag">方案相关</small>':''}</div>${ops('pmove',id,k,ids.length)}<button type="button" class="pq-del" data-unsel="${id}">移除</button></li>`).join('')
- const crows=customQuestions.map((q,k)=>`<li class="pq-item pq-custom"><span class="pq-num">${ids.length+k+1}</span><div class="pq-text">${esc(q)}<small class="pq-tag">自定义</small></div>${ops('cmove',k,k,customQuestions.length)}<button type="button" class="pq-del" data-del-custom="${k}">移除</button></li>`).join('')
- return `<ol class="pq-list">${rows}${crows}</ol><p class="pq-hint">这就是导出、打印和给医生看的顺序：用 ↑ ↓ 把最关心的问题排到最前面。</p>`
+ const ansLine=key=>{const val=answers[key]||'';return `<div class="pq-ans-line"><span class="pq-ans-tag${val.trim()?' has-val':''}">医生答复</span><input type="text" class="pq-ans-input" data-answer-for="${key}" maxlength="200" autocomplete="off" placeholder="诊中速记医生的回答（选填，导出时附在此题下方）" aria-label="该问题的医生答复" value="${esc(val)}"></div>`}
+ const rows=ids.map((id,k)=>{const key=String(id);return `<li class="pq-entry"><div class="pq-item"><span class="pq-num">${k+1}</span><div class="pq-text">${esc(questions[id])}${id>=prompts.length?'<small class="pq-tag">方案相关</small>':''}</div>${ops('pmove',id,k,ids.length)}<button type="button" class="pq-del" data-unsel="${id}">移除</button></div>${ansLine(key)}</li>`}).join('')
+ const crows=customQuestions.map((q,k)=>{const key='c'+k;return `<li class="pq-entry pq-custom"><div class="pq-item"><span class="pq-num">${ids.length+k+1}</span><div class="pq-text">${esc(q)}<small class="pq-tag">自定义</small></div>${ops('cmove',k,k,customQuestions.length)}<button type="button" class="pq-del" data-del-custom="${k}">移除</button></div>${ansLine(key)}</li>`}).join('')
+ return `<ol class="pq-list">${rows}${crows}</ol><p class="pq-hint">这就是导出、打印和给医生看的顺序：用 ↑ ↓ 把最关心的问题排到最前面。看诊时可边听边在「医生答复」栏速记关键词。</p>`
 }
 function syncVisitUi(){
  const total=selected.size+customQuestions.length
@@ -3828,7 +3961,12 @@ function visit(){
  <div class="custom-q-form"><input type="text" id="customQInput" maxlength="160" autocomplete="off" placeholder="例如：近期备孕/哺乳需要注意什么？"><button type="button" class="btn outline" id="addCustomQ">＋ 添加到清单</button></div>
  <h3 class="sub"><label for="note">补充记录</label></h3><p class="picker-note">已解锁日记？可以在<a href="#diary">私人日记</a>里把近期记录整理成摘要带入这里。</p><textarea id="note" maxlength="2000" autocomplete="off" placeholder="例如首次发现的时间、近期变化、用过的药和自己的顾虑。不必填写姓名和联系方式。"></textarea>
  <p>导出文件为明文，请妥善保管。共用设备上请留意下载记录。</p>
- <div class="actions"><button class="btn" id="copyList">一键复制清单</button><button class="btn outline" id="save">导出清单 .txt</button><button id="print" class="btn outline">打印清单</button><button id="reset">清空</button></div><p id="status" role="status"></p>${cite('mayo')}</section><pre id="paper"></pre>`
+ <div class="actions"><button class="btn" id="copyList">一键复制清单</button><button class="btn outline" id="save">导出清单 .txt</button><button id="print" class="btn outline">打印清单</button><button id="reset">清空</button></div><p id="status" role="status"></p>
+ <div class="next-card" id="visitNextCard"><div class="between"><h3>下次复诊日历提醒</h3><small class="badge badge-recruiting">无需解锁日记</small></div>
+ <p class="picker-note">医生约了复诊日期？选好后下载 .ics 日历文件，用手机或电脑自带日历打开即可，含提前一天提醒。日期与备注仅在当前标签页暂存。</p>
+ <div class="next-grid"><label>复诊日期<input type="date" id="visitNextDate" value="${esc(visitNext.date)}"></label><label>备注（选填）<input type="text" id="visitNextLabel" maxlength="40" autocomplete="off" placeholder="例如：左手照光复诊" value="${esc(visitNext.label)}"></label></div>
+ <div class="actions" style="margin-top:10px"><button type="button" class="btn outline" id="visitNextIcs">下载复诊日历 .ics</button></div></div>
+ ${cite('mayo')}</section><pre id="paper"></pre>`
 }
 function output(){
  if(!selected.size&&!customQuestions.length&&!note.trim()&&!briefHasContent()){$('#status').textContent="请先勾选问题、添加自定义问题、填写病情速览或补充记录。";return ''}
@@ -3840,20 +3978,24 @@ function output(){
   ''
  ]
  if(briefHasContent())lines.push('【病情速览】',briefSentence(),'')
- if(allQ.length)lines.push(...allQ.map((q,n)=>`☐ ${n+1}. ${q}`),'')
+ if(allQ.length){
+  const qa=[...orderedIds().map(id=>({q:questions[id],a:(answers[String(id)]||'').replace(/\s+/g,' ').trim()})),...customQuestions.map((q,k)=>({q,a:(answers['c'+k]||'').replace(/\s+/g,' ').trim()}))]
+  lines.push(...qa.flatMap((it,n)=>it.a?[`☐ ${n+1}. ${it.q}`,`   医生答复：${it.a}`]:[`☐ ${n+1}. ${it.q}`]),'')
+ }
  else lines.push('（本次未勾选具体问题）','')
  lines.push(
   note.trim()?'【补充记录】\n'+note.trim()+'\n':'',
   '【医生建议与复诊时间】',
   '________________________________________',
   '________________________________________',
-  '下次复诊日期：__________________________'
+  '下次复诊日期：'+(visitNext.date||'__________________________')
  )
  return lines.join('\n')
 }
-function bringDiaryToVisit(text){
+function bringDiaryToVisit(text,nextDate){
  const base=note.split('\n\n【日记复诊摘要')[0].trim()
  note=((base?base+'\n\n':'')+text).slice(0,2000)
+ if(ui.isValidYmd(nextDate))visitNext.date=nextDate
  saveVisitDraft()
  if(location.hash==='#visit')render()
  else location.hash='visit'
@@ -4059,6 +4201,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('change',e=>{
  const t=e.target
  if(t.id==="language")filterResources()
+ if(t.id==='visitNextDate'){visitNext.date=ui.isValidYmd(t.value)?t.value:'';saveVisitDraft()}
  if(t.matches('[data-side]'))pick(+t.value,+t.dataset.side)
  if(t.matches('[data-id]')){
   const n=+t.dataset.id
@@ -4076,6 +4219,8 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('input',e=>{
  if(e.target.id==='note'){note=e.target.value;saveVisitDraft()}
+ if(e.target.matches('[data-answer-for]')){const k=e.target.dataset.answerFor;answers[k]=e.target.value.slice(0,200);saveVisitDraft();const tag=e.target.parentElement?.querySelector('.pq-ans-tag');if(tag)tag.classList.toggle('has-val',!!answers[k].trim())}
+ if(e.target.id==='visitNextLabel'){visitNext.label=e.target.value.slice(0,40);saveVisitDraft()}
  const map={briefSince:'since',briefArea:'area',briefTreat:'treat'}
  if(map[e.target.id]){brief[map[e.target.id]]=e.target.value.slice(0,briefLimits[map[e.target.id]]);saveVisitDraft();syncBriefUi()}
 })
@@ -4115,12 +4260,16 @@ document.addEventListener('click',e=>{
   if($('#status'))$('#status').textContent='已添加自定义问题，可在上方调整顺序。'
  }
  if(btn.hasAttribute('data-del-custom')){
-  customQuestions.splice(+btn.dataset.delCustom,1);saveVisitDraft();syncVisitUi()
+  const di=+btn.dataset.delCustom,vals=customQuestions.map((_,i)=>answers['c'+i]||'')
+  for(const k of Object.keys(answers))if(/^c\d+$/.test(k))delete answers[k]
+  vals.splice(di,1);customQuestions.splice(di,1)
+  vals.forEach((v,idx)=>{if(v)answers['c'+idx]=v})
+  saveVisitDraft();syncVisitUi()
   if($('#status'))$('#status').textContent='已移除该条自定义问题。'
  }
  if(btn.hasAttribute('data-unsel')){
   const id=+btn.dataset.unsel
-  selected.delete(id);qOrder=qOrder.filter(n=>n!==id);saveVisitDraft();syncVisitUi()
+  selected.delete(id);qOrder=qOrder.filter(n=>n!==id);delete answers[String(id)];saveVisitDraft();syncVisitUi()
   if($('#status'))$('#status').textContent='已从清单移除。'
  }
  if(btn.hasAttribute('data-pmove')){
@@ -4134,8 +4283,20 @@ document.addEventListener('click',e=>{
   const i=+btn.dataset.cmove,step=+btn.dataset.step,to=i+step
   if(to<0||to>=customQuestions.length)return
   ;[customQuestions[i],customQuestions[to]]=[customQuestions[to],customQuestions[i]]
+  const vals=customQuestions.map((_,k)=>answers['c'+k]||'')
+  ;[vals[i],vals[to]]=[vals[to],vals[i]]
+  for(const k of Object.keys(answers))if(/^c\d+$/.test(k))delete answers[k]
+  vals.forEach((v,idx)=>{if(v)answers['c'+idx]=v})
   saveVisitDraft();syncVisitUi()
   $(`[data-cmove="${to}"][data-step="${step}"]`)?.focus({preventScroll:true})
+ }
+ if(btn.id==='visitNextIcs'){
+  const d=($('#visitNextDate')?.value||visitNext.date).trim()
+  if(!ui.isValidYmd(d)){if($('#status'))$('#status').textContent='请先选择有效的下次复诊日期，再下载日历提醒。';ui.toast('请先选择复诊日期',{type:'info'});$('#visitNextDate')?.focus();return}
+  visitNext.date=d;saveVisitDraft()
+  const lbl=(visitNext.label||'').trim()
+  const ok=ui.downloadIcs({date:d,title:'皮肤科复诊提醒'+(lbl?`（${lbl}）`:''),filename:`复诊提醒-${d}.ics`})
+  if(ok){if($('#status'))$('#status').textContent=`已下载 ${d} 的复诊日历提醒（含提前一天提醒），用系统日历打开即可。`;ui.toast('复诊日历已下载',{type:'success',description:'打开 .ics 文件即可加入手机或电脑日历',id:'visit-ics'})}
  }
  if(btn.hasAttribute('data-toggle-all')){
   const open=btn.dataset.toggleAll==='open'
@@ -4163,7 +4324,7 @@ document.addEventListener('click',e=>{
   document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',b===btn))
   document.querySelectorAll('.news').forEach((el,i)=>el.hidden=![true,i===0||i===2,i===1,i>2][+btn.dataset.filter])
  }
- if(btn.id==='reset'&&confirm('清空病情速览、已选问题、自定义问题和补充记录？')){selected.clear();note='';customQuestions=[];qOrder=[];brief=emptyBrief();try{sessionStorage.removeItem(VISIT_KEY)}catch{};render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
+ if(btn.id==='reset'&&confirm('清空病情速览、已选问题、自定义问题和补充记录？')){selected.clear();note='';customQuestions=[];qOrder=[];brief=emptyBrief();for(const k of Object.keys(answers))delete answers[k];visitNext={date:'',label:''};try{sessionStorage.removeItem(VISIT_KEY)}catch{};render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
  if(btn.id==='print'&&output()){$('#paper').textContent=output();window.print()}
  if(btn.id==='save'&&output()){
   const link=document.createElement('a')

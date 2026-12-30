@@ -590,3 +590,41 @@ button:disabled{opacity:.6;cursor:default}
   .cmp-zoom{margin-left:auto}
   .cmp-stage{height:min(32vh,250px)}
 }
+
+/* v6: Doctor answer shorthand, next-visit ICS card, diary area summary */
+.pq-entry{background:white;border:1px solid var(--hairline);border-radius:12px;padding:10px 12px;min-width:0;box-shadow:var(--shadow-sm)}
+.pq-entry.pq-custom{border-color:rgba(201,114,44,.3);background:#fffdf8}
+.pq-entry .pq-item{border:0;padding:0;box-shadow:none;border-radius:0;background:transparent}
+.pq-entry .pq-item.pq-custom{border:0;background:transparent}
+.pq-ans-line{display:flex;align-items:center;gap:8px;margin-top:8px;padding-left:36px}
+.pq-ans-tag{font-size:12px;color:var(--muted);font-weight:600;flex-shrink:0}
+.pq-ans-tag.has-val{color:var(--green-dark)}
+.pq-ans-input{flex:1;min-width:0;width:100%;font-size:13.5px;padding:7px 10px;border-radius:9px;border:1px solid #c4d8cc;background:#fbfdfb;color:var(--ink);min-height:38px;font-weight:400}
+.pq-ans-input:focus{background:#fff;border-color:var(--green);box-shadow:0 0 0 3px rgba(31,106,86,.12);outline:none}
+.next-card{margin:20px 0 8px;padding:18px 20px;background:#f4f8f3;border:1px solid var(--hairline);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+.next-card h3{margin:0;font-size:19px}
+.next-card .picker-note{font-size:13.5px;margin:8px 0 10px;line-height:1.65}
+.next-grid{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:12px 16px}
+.next-grid label{display:block;font-size:13.5px;font-weight:600;color:var(--ink);min-width:0}
+.next-grid input{display:block;width:100%;min-width:0;margin-top:6px;background:white;padding:10px 12px;border:1px solid #9ab8ab;border-radius:11px;font-weight:400;font-size:15px;min-height:44px}
+.next-grid input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(31,106,86,.12);outline:none}
+.area-group{background:#fff;border:1px solid var(--hairline);border-radius:12px;padding:14px 16px;margin:0 0 10px;box-shadow:var(--shadow-sm)}
+.area-group-head h3{margin:0;font-size:16px;overflow-wrap:anywhere}
+.area-group-head small{color:var(--muted);font-size:12.5px}
+.area-group-meta{margin:6px 0;font-size:13px;color:var(--muted)}
+.area-group-meta span{display:inline-block;white-space:nowrap;margin-right:14px}
+.area-group-latest{margin:6px 0 10px;font-size:14px;line-height:1.6;color:var(--ink);overflow-wrap:anywhere}
+.area-group-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.area-group-actions .btn{padding:8px 14px;font-size:13.5px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.area-group-actions button:disabled{opacity:.45;cursor:not-allowed}
+.area-group-actions .more{font-size:13.5px;min-height:44px;display:inline-flex;align-items:center;padding:6px 8px}
+@media(max-width:740px){
+  .pq-entry{padding:10px}
+  .pq-ans-line{padding-left:34px;flex-direction:column;align-items:stretch;gap:4px}
+  .pq-ans-input{min-height:44px;font-size:14px;width:100%}
+  .next-card{padding:16px 14px}
+  .next-grid{grid-template-columns:1fr;gap:10px}
+  .area-group{padding:12px}
+  .area-group-head{flex-wrap:wrap;gap:2px 10px}
+  .area-group-actions .btn{width:100%}
+}

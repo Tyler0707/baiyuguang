@@ -243,5 +243,63 @@ const ui = (() => {
     onScroll()
   }
 
-  return { toast, dismissToast, animateNumber, bindDropzone, bindCarousel, initChrome, todayStr }
+  function isValidYmd(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
+    const [y, m, d] = s.split('-').map(Number)
+    const dt = new Date(Date.UTC(y, m - 1, d))
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+  }
+
+  function buildIcs({ date, title = '皮肤科复诊提醒', description = '记得携带就诊清单与既往检查记录。', alarmText = '明天有皮肤科复诊，请确认就诊清单与病历资料' }) {
+    if (!isValidYmd(date)) return ''
+    const [y, m, d] = date.split('-').map(Number)
+    const pad = n => String(n).padStart(2, '0')
+    const dt = `${y}${pad(m)}${pad(d)}`
+    const end = new Date(Date.UTC(y, m - 1, d + 1))
+    const nextDt = `${end.getUTCFullYear()}${pad(end.getUTCMonth() + 1)}${pad(end.getUTCDate())}`
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
+    const escIcs = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+    const enc = new TextEncoder()
+    const fold = line => {
+      const out = []; let cur = '', bytes = 0
+      for (const ch of line) { const b = enc.encode(ch).length; if (bytes + b > 73) { out.push(cur); cur = ' ' + ch; bytes = 1 + b } else { cur += ch; bytes += b } }
+      out.push(cur); return out.join('\r\n')
+    }
+    return [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BaiYuGuang//Followup//CN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'BEGIN:VEVENT', `UID:byg-${dt}-${Math.random().toString(36).slice(2, 8)}@local`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${dt}`, `DTEND;VALUE=DATE:${nextDt}`,
+      fold('SUMMARY:' + escIcs(title)),
+      fold('DESCRIPTION:' + escIcs(description)),
+      'BEGIN:VALARM', 'ACTION:DISPLAY', fold('DESCRIPTION:' + escIcs(alarmText)), 'TRIGGER:-P1D', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'
+    ].join('\r\n') + '\r\n'
+  }
+
+  function downloadIcs(opts = {}) {
+    const ics = buildIcs(opts)
+    if (!ics) return false
+    const link = document.createElement('a')
+    link.download = opts.filename || `复诊提醒-${opts.date}.ics`
+    link.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }))
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+    return true
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext !== false) { await navigator.clipboard.writeText(text); return true }
+      throw new Error('fallback')
+    } catch {
+      try {
+        const ta = document.createElement('textarea')
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'
+        document.body.appendChild(ta); ta.select()
+        const ok = document.execCommand('copy'); ta.remove()
+        return ok
+      } catch { return false }
+    }
+  }
+
+  return { toast, dismissToast, animateNumber, bindDropzone, bindCarousel, initChrome, todayStr, isValidYmd, buildIcs, downloadIcs, copyText }
 })()

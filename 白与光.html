@@ -550,6 +550,54 @@ button:disabled{opacity:.6;cursor:default}
 }
 #journal #erase{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 18px;margin:20px 0 4px;border:1px solid #e5b6a9;border-radius:999px;color:#994425;background:#fffaf8;font-size:14px;font-weight:600}
 #journal #erase:hover{background:#fbe9e3;border-color:#cf8f7e;color:#842f15}
+
+/* v5: 30-second visit brief card */
+.brief-card{background:#f4f8f3;border:1px solid var(--hairline);border-radius:var(--radius-lg);padding:20px 22px;margin-bottom:var(--space-8);box-shadow:var(--shadow-sm)}
+.brief-card h2{font-size:22px}
+.brief-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:8px}
+.brief-grid label,.brief-treat-label{display:block;font-size:14px;font-weight:600;color:var(--ink);min-width:0}
+.brief-grid input,.brief-treat-label input{display:block;width:100%;min-width:0;margin-top:6px;background:white;padding:10px 12px;border:1px solid #9ab8ab;border-radius:11px;font-weight:400;font-size:15px}
+.brief-grid input:focus,.brief-treat-label input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(31,106,86,.12);outline:none}
+.brief-trend-row{margin-top:14px}
+.brief-label{display:block;font-size:14px;font-weight:600;color:var(--ink);margin-bottom:8px}
+#briefTrend{flex-wrap:wrap;gap:8px}
+#briefTrend button{min-height:40px}
+.brief-treat-label{margin-top:14px}
+.brief-preview{background:white;border-left:3px solid var(--green);border-radius:0 10px 10px 0;padding:10px 14px;color:var(--ink);line-height:1.7}
+.narrow .brief-preview{font-size:15px!important;margin:14px 0 0!important;color:var(--ink)}
+.narrow .brief-card .picker-note{font-size:14px;margin:8px 0 12px;line-height:1.65}
+.visit-q-head{gap:10px;flex-wrap:wrap}
+
+/* v5: Photo compare fade mode & same-area filter & last-area reference */
+.cmp-area-label{display:flex;flex-direction:column;gap:6px;margin:12px 0 4px;font-weight:600}
+.cmp-area-label small{font-size:12.5px;color:var(--muted);font-weight:600}
+.cmp-area-label select{width:100%;max-width:420px;font-size:14.5px;padding:10px 12px}
+.cmp-mismatch{font-size:12.5px;background:#fff6e5;border:1px solid rgba(201,114,44,.22);border-radius:10px;padding:7px 12px;color:#7d4a18;line-height:1.55}
+.cmp-stage.fade{cursor:ew-resize;touch-action:none}
+.cmp-stage.fade .cmp-cell{position:absolute;inset:0;background:#eef2ee}
+.cmp-stage.fade .cmp-cell-b{clip-path:none;opacity:var(--fade,.5)}
+.cmp-stage.overlay .cmp-cell-b{opacity:1}
+.cmp-slider-label{user-select:none}
+.last-area-ref{background:#f0f7f2;border-left:3px solid #6ea68c;border-radius:0 10px 10px 0;padding:8px 12px;color:#245c48;line-height:1.6;font-weight:400}
+.safe .last-area-ref,#journal .narrow .last-area-ref,.last-area-ref{font-size:13px!important;margin:2px 0 8px!important;color:#245c48}
+@media(max-width:740px){
+  .brief-card{padding:16px 14px}
+  .brief-grid{grid-template-columns:1fr;gap:10px}
+  #briefTrend button{min-height:44px}
+  .cmp-toolbar .chips{gap:6px}
+  .cmp-toolbar .chips button{padding:6px 12px;font-size:13px}
+}
+@media(max-width:640px){
+  dialog.photo-modal{padding:16px}
+  .cmp-area-label{margin:8px 0 2px;gap:4px}
+  .cmp-area-label select{min-height:44px;padding:8px 10px}
+  .photo-pair-selects{margin-top:8px}
+  .cmp-toolbar{margin:8px 0;gap:8px}
+  .cmp-toolbar .chips{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .cmp-toolbar .chips button{width:100%;padding:6px 4px;font-size:13px}
+  .cmp-zoom{margin-left:auto}
+  .cmp-stage{height:min(32vh,250px)}
+}
 </style>
 
 </head>
@@ -3195,60 +3243,83 @@ const diary=(()=>{
  function openPhotoCompare(entries){
   const withPhoto=entries.map((r,i)=>({r,i})).filter(x=>x.r.photo).sort((a,b)=>a.r.date.localeCompare(b.r.date)||b.i-a.i).map(x=>x.r)
   if(withPhoto.length<2)return
+  const areaCounts=new Map()
+  withPhoto.forEach(r=>areaCounts.set(r.area,(areaCounts.get(r.area)||0)+1))
+  const pairableAreas=[...areaCounts.entries()].filter(([,n])=>n>=2).map(([a,n])=>({area:a,n}))
   let dlg=$('#photoCompare')
   if(!dlg){dlg=document.createElement('dialog');dlg.id='photoCompare';dlg.className='photo-modal cmp-modal';document.body.appendChild(dlg)}
-  let left=0,right=withPhoto.length-1,zoom=1,mode='overlay'
-  const optionsHtml=sel=>withPhoto.map((r,k)=>`<option value="${k}" ${k===sel?'selected':''}>${esc(r.date)} · ${esc(r.area)}</option>`).join('')
+  let left=0,right=withPhoto.length-1,zoom=1,pos=50,fade=50,mode='overlay',areaFilter=''
+  const pool=()=>withPhoto.filter(r=>!areaFilter||r.area===areaFilter)
+  const optionsHtml=sel=>pool().map((r,k)=>`<option value="${k}" ${k===sel?'selected':''}>${esc(r.date)} · ${esc(r.area)}</option>`).join('')
   dlg.innerHTML=`<div class="between"><strong>照片前后对比</strong><button type="button" class="toggle-all" id="closeCompare">关闭</button></div>
-  <p class="cmp-tip">叠图模式拖动分界线（或拖动滑杆）：分界线左边是照片 A，右边是照片 B。观察复色建议在相近光线、距离和角度下拍摄。</p>
+  ${pairableAreas.length?`<label class="cmp-area-label"><small>只对比同一部位（避免拿手背和脸比）</small><select id="cmpAreaFilter"><option value="">全部有照片的部位</option>${pairableAreas.map(a=>`<option value="${esc(a.area)}">${esc(a.area)}（${a.n} 张）</option>`).join('')}</select></label>`:''}
   <div class="photo-pair-selects">
-   <label><small>照片 A（左 / 底层）</small><select id="cmpLeft">${optionsHtml(left)}</select></label>
+   <label><small id="cmpLabelA">照片 A（左 / 底层）</small><select id="cmpLeft">${optionsHtml(left)}</select></label>
    <button type="button" class="swap-btn" id="cmpSwap" title="交换 A 与 B" aria-label="交换照片 A 与 B">⇄</button>
-   <label><small>照片 B（右 / 上层）</small><select id="cmpRight">${optionsHtml(right)}</select></label>
+   <label><small id="cmpLabelB">照片 B（右 / 上层）</small><select id="cmpRight">${optionsHtml(right)}</select></label>
   </div>
+  <p class="cmp-mismatch" id="cmpMismatch" hidden>提示：当前 A 和 B 不是同一部位，位置对齐可能不准，建议在上面对应选择同一部位。</p>
   <div class="cmp-toolbar">
-   <div class="chips" style="margin:0"><button type="button" id="cmpModeOverlay" aria-pressed="true">滑动叠图</button><button type="button" id="cmpModeSide" aria-pressed="false">并排查看</button></div>
+   <div class="chips" style="margin:0"><button type="button" id="cmpModeOverlay" aria-pressed="true">滑动分界</button><button type="button" id="cmpModeFade" aria-pressed="false">渐变融合</button><button type="button" id="cmpModeSide" aria-pressed="false">并排查看</button></div>
    <div class="cmp-zoom"><small>缩放</small><button type="button" data-cmp-zoom="-1" aria-label="缩小">－</button><output id="cmpZoomLabel">100%</output><button type="button" data-cmp-zoom="1" aria-label="放大">＋</button></div>
   </div>
-  <div class="cmp-stage overlay" id="cmpStage" style="--pos:50%;--zoom:1">
+  <div class="cmp-stage overlay" id="cmpStage" style="--pos:50%;--zoom:1;--fade:0.5">
    <div class="cmp-cell cmp-cell-a"><img class="cmp-base" alt="照片 A"></div>
    <div class="cmp-cell cmp-cell-b"><img class="cmp-top" alt="照片 B"></div>
    <div class="cmp-divider" aria-hidden="true"></div>
   </div>
-  <label class="cmp-slider-label"><span>分界线位置</span><input type="range" id="cmpSlider" min="0" max="100" value="50" aria-label="分界线位置"></label>
-  <div class="cmp-captions"><span id="cmpCapL"></span><span id="cmpCapR"></span></div>`
+  <label class="cmp-slider-label"><span id="cmpSliderText">分界线位置</span><input type="range" id="cmpSlider" min="0" max="100" value="50" aria-label="分界线位置或照片 B 不透明度"></label>
+  <div class="cmp-captions"><span id="cmpCapL"></span><span id="cmpCapR"></span></div>
+  <p class="cmp-tip">观察复色建议在相近光线、距离和角度下拍摄。叠图/融合模式下可直接左右拖动画面。</p>`
   const stage=dlg.querySelector('#cmpStage'),slider=dlg.querySelector('#cmpSlider'),baseImg=dlg.querySelector('.cmp-base'),topImg=dlg.querySelector('.cmp-top')
   const syncImgs=()=>{
-   const A=withPhoto[left],B=withPhoto[right]
+   const list=pool(),A=list[left],B=list[right]
+   if(!A||!B)return
    baseImg.src=A.photo;topImg.src=B.photo
    dlg.querySelector('#cmpCapL').textContent=`A：${A.date} · ${A.area}（${A.type}）`
    dlg.querySelector('#cmpCapR').textContent=`B：${B.date} · ${B.area}（${B.type}）`
+   dlg.querySelector('#cmpMismatch').hidden=A.area===B.area
   }
+  const syncPos=v=>{pos=Math.max(0,Math.min(100,Math.round(+v||0)));stage.style.setProperty('--pos',pos+'%');if(mode==='overlay')slider.value=pos}
+  const syncFade=v=>{fade=Math.max(0,Math.min(100,Math.round(+v||0)));stage.style.setProperty('--fade',(fade/100).toFixed(2));if(mode==='fade')slider.value=fade}
   const syncView=()=>{
-   stage.classList.toggle('overlay',mode==='overlay');stage.classList.toggle('side',mode==='side')
+   stage.classList.toggle('overlay',mode==='overlay');stage.classList.toggle('fade',mode==='fade');stage.classList.toggle('side',mode==='side')
    dlg.querySelector('#cmpModeOverlay').setAttribute('aria-pressed',String(mode==='overlay'))
+   dlg.querySelector('#cmpModeFade').setAttribute('aria-pressed',String(mode==='fade'))
    dlg.querySelector('#cmpModeSide').setAttribute('aria-pressed',String(mode==='side'))
-   dlg.querySelector('.cmp-slider-label').hidden=mode!=='overlay'
+   dlg.querySelector('.cmp-slider-label').hidden=mode==='side'
+   dlg.querySelector('#cmpSliderText').textContent=mode==='fade'?'照片 B 不透明度':'分界线位置'
+   dlg.querySelector('#cmpLabelA').textContent=mode==='side'?'照片 A（左）':mode==='fade'?'照片 A（底层）':'照片 A（左 / 底层）'
+   dlg.querySelector('#cmpLabelB').textContent=mode==='side'?'照片 B（右）':mode==='fade'?'照片 B（上层 · 叠合）':'照片 B（右 / 上层）'
+   slider.value=mode==='fade'?fade:pos
+   stage.style.setProperty('--pos',pos+'%');stage.style.setProperty('--fade',(fade/100).toFixed(2))
    stage.style.setProperty('--zoom',zoom)
    dlg.querySelector('#cmpZoomLabel').textContent=Math.round(zoom*100)+'%'
   }
-  const syncPos=v=>{const n=Math.max(0,Math.min(100,Math.round(+v||0)));stage.style.setProperty('--pos',n+'%');slider.value=n}
+  const renderSelects=()=>{
+   dlg.querySelector('#cmpLeft').innerHTML=optionsHtml(left)
+   dlg.querySelector('#cmpRight').innerHTML=optionsHtml(right)
+   dlg.querySelector('#cmpLeft').value=left;dlg.querySelector('#cmpRight').value=right
+  }
   dlg.querySelector('#closeCompare').onclick=()=>dlg.close()
   dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
+  const areaSel=dlg.querySelector('#cmpAreaFilter')
+  if(areaSel)areaSel.onchange=e=>{areaFilter=e.target.value;left=0;right=pool().length-1;renderSelects();syncImgs();syncView()}
   dlg.querySelector('#cmpLeft').onchange=e=>{left=+e.target.value;syncImgs()}
   dlg.querySelector('#cmpRight').onchange=e=>{right=+e.target.value;syncImgs()}
   dlg.querySelector('#cmpSwap').onclick=()=>{[left,right]=[right,left];dlg.querySelector('#cmpLeft').value=left;dlg.querySelector('#cmpRight').value=right;syncImgs()}
   dlg.querySelector('#cmpModeOverlay').onclick=()=>{mode='overlay';syncView()}
+  dlg.querySelector('#cmpModeFade').onclick=()=>{mode='fade';syncView()}
   dlg.querySelector('#cmpModeSide').onclick=()=>{mode='side';syncView()}
   dlg.querySelector('.cmp-zoom').onclick=e=>{
    const b=e.target.closest('[data-cmp-zoom]');if(!b)return
    zoom=Math.max(1,Math.min(3,Math.round((zoom+(+b.dataset.cmpZoom>0?.25:-.25))*100)/100));syncView()
   }
-  slider.oninput=e=>syncPos(e.target.value)
+  slider.oninput=e=>{if(mode==='fade')syncFade(e.target.value);else syncPos(e.target.value)}
   let dragging=false
-  const posFromEvent=e=>{const r=stage.getBoundingClientRect();if(r.width)syncPos((e.clientX-r.left)/r.width*100)}
-  stage.onpointerdown=e=>{if(mode!=='overlay')return;dragging=true;posFromEvent(e);try{stage.setPointerCapture(e.pointerId)}catch{}}
-  stage.onpointermove=e=>{if(dragging)posFromEvent(e)}
+  const posFromEvent=e=>{const r=stage.getBoundingClientRect();if(!r.width)return;const v=(e.clientX-r.left)/r.width*100;if(mode==='fade')syncFade(v);else syncPos(v)}
+  stage.onpointerdown=e=>{if(mode==='side')return;dragging=true;posFromEvent(e);try{stage.setPointerCapture(e.pointerId)}catch{}}
+  stage.onpointermove=e=>{if(dragging&&mode!=='side')posFromEvent(e)}
   stage.onpointerup=stage.onpointercancel=()=>{dragging=false}
   syncImgs();syncView()
   dlg.showModal()
@@ -3371,7 +3442,7 @@ const diary=(()=>{
    await record(s.v,next)
    if(s!==session)return
    s.v=next;s.entries=items;s.dirty=true;show('已加密保存。')
-   ui.toast('已加密保存',{type:'success',duration:2400})
+   ui.toast('已加密保存',{type:'success',duration:2400,id:'diary-save'})
   }catch(err){if(s===session){const warn=$('#warning');warn.textContent='未保存。'+err.message;warn.scrollIntoView()}}
   finally{s.busy=false}
  }
@@ -3384,6 +3455,7 @@ const diary=(()=>{
   <label>类型<select name="type">${['日常变化','治疗','复诊','费用'].map(x=>`<option>${x}</option>`).join('')}</select></label>
   <label>支出（元）<input name="cost" min="0" max="9999999" step="0.01" type="number"></label><label>下次复诊<input name="next" type="date"></label></div>
   <label>部位或标题<input name="area" maxlength="60" required placeholder="例如：左手手背、右侧额角"></label>
+  <p class="last-area-ref" id="lastAreaRef" hidden></p>
   <label>变化、治疗经过或医生嘱咐<textarea name="note" maxlength="4000" placeholder="例如：照光第 4 周，白斑边缘有少量色素点；医生嘱咐…"></textarea></label>
   <div class="dropzone" id="photoZone"><label style="margin:0">照片（可选，支持拖拽，最长边压缩到 1400 像素）<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="dz-meta">支持 JPEG、PNG 或 WebP（12 MB 以内），仅本地加密保存</div><div class="dz-preview" hidden></div></div>
   ${r?.photo?'<label><input type="checkbox" name="drop"> 移除原照片</label>':''}
@@ -3392,6 +3464,15 @@ const diary=(()=>{
   ui.bindDropzone($('#photoZone'),{emptyText:'支持 JPEG、PNG 或 WebP（12 MB 以内），仅本地加密保存'})
   if(r)for(const k of ['date','type','area','cost','next','note'])f.elements[k].value=r[k]
   f._initial={};for(const k of ['date','type','cost','next','area','note'])f._initial[k]=f.elements[k].value
+  const updateLastRef=()=>{
+   const ref=f.querySelector('#lastAreaRef');if(!ref||!session)return
+   const a=f.elements.area.value.trim()
+   const prev=a?s.entries.find((r,idx)=>idx!==i&&r.area===a):null
+   if(prev){ref.textContent=`上次同部位记录（${prev.date} · ${prev.type}）：${(prev.note||'无文字备注').slice(0,80)}`;ref.hidden=false}
+   else ref.hidden=true
+  }
+  f.elements.area.addEventListener('input',updateLastRef)
+  updateLastRef()
   $('#dismiss').onclick=()=>f.remove()
   f.scrollIntoView({block:'nearest'})
   f.onsubmit=async e=>{
@@ -3605,6 +3686,10 @@ $('#menu').onclick=()=>toggleMenu(!$('#nav').classList.contains('open'))
 document.addEventListener('click',e=>{if(!e.target.closest('#menu'))toggleMenu(false)})
 const selected=new Set()
 let note='', pair=[0,3], customQuestions=[], qOrder=[]
+const emptyBrief=()=>({since:'',area:'',trend:'',treat:''})
+let brief=emptyBrief()
+const briefTrends=['稳定，没明显变化','缓慢变大或变白','明显扩散','说不清楚']
+const briefLimits={since:40,area:60,trend:20,treat:100}
 const VISIT_KEY='baiyuguang-visit-draft-v1'
 const questions=[...prompts,...options.map(o=>o[5])]
 function loadVisitDraft(){
@@ -3616,10 +3701,11 @@ function loadVisitDraft(){
   if(typeof d.note==='string')note=d.note.slice(0,2000)
   if(Array.isArray(d.custom))customQuestions=d.custom.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,160)).slice(0,20)
   if(Array.isArray(d.order))qOrder=[...new Set(d.order.filter(i=>Number.isInteger(i)&&selected.has(i)))]
+  if(d.brief&&typeof d.brief==='object')for(const k of Object.keys(briefLimits))if(typeof d.brief[k]==='string')brief[k]=d.brief[k].slice(0,briefLimits[k])
  }catch{}
 }
 function saveVisitDraft(){
- try{sessionStorage.setItem(VISIT_KEY,JSON.stringify({selected:[...selected],note,custom:customQuestions,order:qOrder}))}catch{}
+ try{sessionStorage.setItem(VISIT_KEY,JSON.stringify({selected:[...selected],note,custom:customQuestions,order:qOrder,brief}))}catch{}
 }
 loadVisitDraft()
 function orderedIds(){
@@ -3707,10 +3793,33 @@ function syncVisitUi(){
  if($('#treatQSummary'))$('#treatQSummary').textContent=`具体治疗方案问题（已选 ${[...selected].filter(n=>n>=prompts.length).length} / ${options.length}）`
  document.querySelectorAll('input[data-id]').forEach(el=>{el.checked=selected.has(+el.dataset.id)})
 }
+function briefHasContent(){return !!(brief.since.trim()||brief.area.trim()||brief.trend.trim()||brief.treat.trim())}
+function briefSentence(){
+ const s=brief.since.trim()||'（时间待补充）'
+ const a=brief.area.trim()||'（部位待补充）'
+ const t=brief.trend.trim()||'近期变化情况待补充'
+ const m=brief.treat.trim()||'未填写（如无治疗可写「暂未治疗」）'
+ return `${s}发现${a}出现白斑，${t}；正在或曾经用过的治疗：${m}。`
+}
+function syncBriefUi(){
+ if($('#briefPreview'))$('#briefPreview').textContent=briefHasContent()?briefSentence():'填上面任意几项后，这里会实时拼成一句给医生看的病情概述，放在清单最开头。'
+ document.querySelectorAll('#briefTrend [data-trend]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.trend===brief.trend&&brief.trend!=='')))
+}
 function visit(){
  const total=selected.size+customQuestions.length
  const optSel=[...selected].filter(n=>n>=prompts.length).length
- return pagehead('visit','选出或写下你最想问的问题，按重要程度排好顺序。内容仅在当前标签页会话内暂存，关闭前请复制或导出。')+`<section class="narrow block"><div class="between"><h2>我的提问顺序</h2><div class="actions" style="margin:0;gap:8px"><button type="button" class="toggle-all" id="pickStarter">勾选初诊常问</button><strong id="count" aria-live="polite">已选 ${total} 条</strong></div></div>
+ return pagehead('visit','先花 30 秒写一句病情速览，再把最想问的问题按重要程度排好。内容仅在当前标签页会话内暂存，关闭前请复制或导出。')+`<section class="narrow block">
+ <div class="brief-card" id="briefCard"><div class="between"><h2>30 秒病情速览</h2><small class="badge badge-recruiting">选填 · 给医生看的开场白</small></div>
+ <p class="picker-note">门诊时间通常只有几分钟。医生最先想知道「多久了、在哪、最近长得快不快、用过什么」，填下面几空会自动生成一句话放在清单最前面。</p>
+ <div class="brief-grid">
+  <label>大概什么时候发现的<input type="text" id="briefSince" maxlength="40" autocomplete="off" placeholder="例如：2025 年春天 / 3 个月前" value="${esc(brief.since)}"></label>
+  <label>主要在哪个部位<input type="text" id="briefArea" maxlength="60" autocomplete="off" placeholder="例如：左手手背、右侧眉毛" value="${esc(brief.area)}"></label>
+ </div>
+ <div class="brief-trend-row"><span class="brief-label">最近 3 个月的变化</span><div class="chips" id="briefTrend">${briefTrends.map(t=>`<button type="button" data-trend="${t}" aria-pressed="${brief.trend===t}">${t}</button>`).join('')}</div></div>
+ <label class="brief-treat-label">正在用或以前用过的治疗 / 药物<input type="text" id="briefTreat" maxlength="100" autocomplete="off" placeholder="例如：正在照 308，外涂他克莫司；去年口服过激素（没用过就写暂未治疗）" value="${esc(brief.treat)}"></label>
+ <p class="brief-preview" id="briefPreview">${briefHasContent()?esc(briefSentence()):'填上面任意几项后，这里会实时拼成一句给医生看的病情概述，放在清单最开头。'}</p>
+ </div>
+ <div class="between visit-q-head"><h2>我的提问顺序</h2><div class="actions" style="margin:0;gap:8px"><button type="button" class="toggle-all" id="pickStarter">勾选初诊常问</button><strong id="count" aria-live="polite">已选 ${total} 条</strong></div></div>
  <div class="pq-box" id="priorityBox">${priorityHtml()}</div>
  <h3 class="sub">常见就诊问题（勾选加入）</h3>
  ${prompts.map((_,i)=>qbox(i)).join('')}
@@ -3722,21 +3831,25 @@ function visit(){
  <div class="actions"><button class="btn" id="copyList">一键复制清单</button><button class="btn outline" id="save">导出清单 .txt</button><button id="print" class="btn outline">打印清单</button><button id="reset">清空</button></div><p id="status" role="status"></p>${cite('mayo')}</section><pre id="paper"></pre>`
 }
 function output(){
- if(!selected.size&&!customQuestions.length&&!note.trim()){$('#status').textContent="请先勾选问题、添加自定义问题或填写补充记录。";return ''}
+ if(!selected.size&&!customQuestions.length&&!note.trim()&&!briefHasContent()){$('#status').textContent="请先勾选问题、添加自定义问题、填写病情速览或补充记录。";return ''}
  const today=ui.todayStr()
  const allQ=[...orderedIds().map(i=>questions[i]),...customQuestions]
- return [
+ const lines=[
   `白与光 · 皮肤科就诊清单（${today}）`,
   '========================================',
-  '',
-  ...allQ.map((q,n)=>`☐ ${n+1}. ${q}`),
-  '',
+  ''
+ ]
+ if(briefHasContent())lines.push('【病情速览】',briefSentence(),'')
+ if(allQ.length)lines.push(...allQ.map((q,n)=>`☐ ${n+1}. ${q}`),'')
+ else lines.push('（本次未勾选具体问题）','')
+ lines.push(
   note.trim()?'【补充记录】\n'+note.trim()+'\n':'',
   '【医生建议与复诊时间】',
   '________________________________________',
   '________________________________________',
   '下次复诊日期：__________________________'
- ].join('\n')
+ )
+ return lines.join('\n')
 }
 function bringDiaryToVisit(text){
  const base=note.split('\n\n【日记复诊摘要')[0].trim()
@@ -3961,7 +4074,11 @@ document.addEventListener('change',e=>{
   }
  }
 })
-document.addEventListener('input',e=>{if(e.target.id==='note'){note=e.target.value;saveVisitDraft()}})
+document.addEventListener('input',e=>{
+ if(e.target.id==='note'){note=e.target.value;saveVisitDraft()}
+ const map={briefSince:'since',briefArea:'area',briefTreat:'treat'}
+ if(map[e.target.id]){brief[map[e.target.id]]=e.target.value.slice(0,briefLimits[map[e.target.id]]);saveVisitDraft();syncBriefUi()}
+})
 document.addEventListener('keydown',e=>{
  if(e.key==='Enter'&&e.target.id==='customQInput'){e.preventDefault();$('#addCustomQ')?.click()}
 })
@@ -4031,6 +4148,11 @@ document.addEventListener('click',e=>{
   saveVisitDraft();syncVisitUi()
   if($('#status'))$('#status').textContent='已勾选初诊常问的 5 条问题，可继续增删或调整顺序。'
  }
+ if(btn.hasAttribute('data-trend')){
+  const val=btn.dataset.trend
+  brief.trend=brief.trend===val?'':val
+  saveVisitDraft();syncBriefUi()
+ }
  if(btn.id==='copyList'){const text=output();if(text)copyText(text,'就诊清单已复制','可直接粘贴到微信或手机备忘录')}
  if(btn.hasAttribute('data-option')){const idx=+btn.dataset.option;pick(idx,0);$('.compare').scrollIntoView({behavior:'smooth'});$('select').focus({preventScroll:true});ui.toast(`已放入方案 A：${options[idx][0]}`,{type:'info',duration:2200,id:'compare-pick'})}
  if(btn.hasAttribute('data-topic')){
@@ -4041,7 +4163,7 @@ document.addEventListener('click',e=>{
   document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',b===btn))
   document.querySelectorAll('.news').forEach((el,i)=>el.hidden=![true,i===0||i===2,i===1,i>2][+btn.dataset.filter])
  }
- if(btn.id==='reset'&&confirm('清空已选问题、自定义问题和补充记录？')){selected.clear();note='';customQuestions=[];qOrder=[];try{sessionStorage.removeItem(VISIT_KEY)}catch{};render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
+ if(btn.id==='reset'&&confirm('清空病情速览、已选问题、自定义问题和补充记录？')){selected.clear();note='';customQuestions=[];qOrder=[];brief=emptyBrief();try{sessionStorage.removeItem(VISIT_KEY)}catch{};render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
  if(btn.id==='print'&&output()){$('#paper').textContent=output();window.print()}
  if(btn.id==='save'&&output()){
   const link=document.createElement('a')

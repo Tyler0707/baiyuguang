@@ -29,6 +29,10 @@ $('#menu').onclick=()=>toggleMenu(!$('#nav').classList.contains('open'))
 document.addEventListener('click',e=>{if(!e.target.closest('#menu'))toggleMenu(false)})
 const selected=new Set()
 let note='', pair=[0,3], customQuestions=[], qOrder=[]
+const emptyBrief=()=>({since:'',area:'',trend:'',treat:''})
+let brief=emptyBrief()
+const briefTrends=['稳定，没明显变化','缓慢变大或变白','明显扩散','说不清楚']
+const briefLimits={since:40,area:60,trend:20,treat:100}
 const VISIT_KEY='baiyuguang-visit-draft-v1'
 const questions=[...prompts,...options.map(o=>o[5])]
 function loadVisitDraft(){
@@ -40,10 +44,11 @@ function loadVisitDraft(){
   if(typeof d.note==='string')note=d.note.slice(0,2000)
   if(Array.isArray(d.custom))customQuestions=d.custom.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,160)).slice(0,20)
   if(Array.isArray(d.order))qOrder=[...new Set(d.order.filter(i=>Number.isInteger(i)&&selected.has(i)))]
+  if(d.brief&&typeof d.brief==='object')for(const k of Object.keys(briefLimits))if(typeof d.brief[k]==='string')brief[k]=d.brief[k].slice(0,briefLimits[k])
  }catch{}
 }
 function saveVisitDraft(){
- try{sessionStorage.setItem(VISIT_KEY,JSON.stringify({selected:[...selected],note,custom:customQuestions,order:qOrder}))}catch{}
+ try{sessionStorage.setItem(VISIT_KEY,JSON.stringify({selected:[...selected],note,custom:customQuestions,order:qOrder,brief}))}catch{}
 }
 loadVisitDraft()
 function orderedIds(){
@@ -131,10 +136,33 @@ function syncVisitUi(){
  if($('#treatQSummary'))$('#treatQSummary').textContent=`具体治疗方案问题（已选 ${[...selected].filter(n=>n>=prompts.length).length} / ${options.length}）`
  document.querySelectorAll('input[data-id]').forEach(el=>{el.checked=selected.has(+el.dataset.id)})
 }
+function briefHasContent(){return !!(brief.since.trim()||brief.area.trim()||brief.trend.trim()||brief.treat.trim())}
+function briefSentence(){
+ const s=brief.since.trim()||'（时间待补充）'
+ const a=brief.area.trim()||'（部位待补充）'
+ const t=brief.trend.trim()||'近期变化情况待补充'
+ const m=brief.treat.trim()||'未填写（如无治疗可写「暂未治疗」）'
+ return `${s}发现${a}出现白斑，${t}；正在或曾经用过的治疗：${m}。`
+}
+function syncBriefUi(){
+ if($('#briefPreview'))$('#briefPreview').textContent=briefHasContent()?briefSentence():'填上面任意几项后，这里会实时拼成一句给医生看的病情概述，放在清单最开头。'
+ document.querySelectorAll('#briefTrend [data-trend]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.trend===brief.trend&&brief.trend!=='')))
+}
 function visit(){
  const total=selected.size+customQuestions.length
  const optSel=[...selected].filter(n=>n>=prompts.length).length
- return pagehead('visit','选出或写下你最想问的问题，按重要程度排好顺序。内容仅在当前标签页会话内暂存，关闭前请复制或导出。')+`<section class="narrow block"><div class="between"><h2>我的提问顺序</h2><div class="actions" style="margin:0;gap:8px"><button type="button" class="toggle-all" id="pickStarter">勾选初诊常问</button><strong id="count" aria-live="polite">已选 ${total} 条</strong></div></div>
+ return pagehead('visit','先花 30 秒写一句病情速览，再把最想问的问题按重要程度排好。内容仅在当前标签页会话内暂存，关闭前请复制或导出。')+`<section class="narrow block">
+ <div class="brief-card" id="briefCard"><div class="between"><h2>30 秒病情速览</h2><small class="badge badge-recruiting">选填 · 给医生看的开场白</small></div>
+ <p class="picker-note">门诊时间通常只有几分钟。医生最先想知道「多久了、在哪、最近长得快不快、用过什么」，填下面几空会自动生成一句话放在清单最前面。</p>
+ <div class="brief-grid">
+  <label>大概什么时候发现的<input type="text" id="briefSince" maxlength="40" autocomplete="off" placeholder="例如：2025 年春天 / 3 个月前" value="${esc(brief.since)}"></label>
+  <label>主要在哪个部位<input type="text" id="briefArea" maxlength="60" autocomplete="off" placeholder="例如：左手手背、右侧眉毛" value="${esc(brief.area)}"></label>
+ </div>
+ <div class="brief-trend-row"><span class="brief-label">最近 3 个月的变化</span><div class="chips" id="briefTrend">${briefTrends.map(t=>`<button type="button" data-trend="${t}" aria-pressed="${brief.trend===t}">${t}</button>`).join('')}</div></div>
+ <label class="brief-treat-label">正在用或以前用过的治疗 / 药物<input type="text" id="briefTreat" maxlength="100" autocomplete="off" placeholder="例如：正在照 308，外涂他克莫司；去年口服过激素（没用过就写暂未治疗）" value="${esc(brief.treat)}"></label>
+ <p class="brief-preview" id="briefPreview">${briefHasContent()?esc(briefSentence()):'填上面任意几项后，这里会实时拼成一句给医生看的病情概述，放在清单最开头。'}</p>
+ </div>
+ <div class="between visit-q-head"><h2>我的提问顺序</h2><div class="actions" style="margin:0;gap:8px"><button type="button" class="toggle-all" id="pickStarter">勾选初诊常问</button><strong id="count" aria-live="polite">已选 ${total} 条</strong></div></div>
  <div class="pq-box" id="priorityBox">${priorityHtml()}</div>
  <h3 class="sub">常见就诊问题（勾选加入）</h3>
  ${prompts.map((_,i)=>qbox(i)).join('')}
@@ -146,21 +174,25 @@ function visit(){
  <div class="actions"><button class="btn" id="copyList">一键复制清单</button><button class="btn outline" id="save">导出清单 .txt</button><button id="print" class="btn outline">打印清单</button><button id="reset">清空</button></div><p id="status" role="status"></p>${cite('mayo')}</section><pre id="paper"></pre>`
 }
 function output(){
- if(!selected.size&&!customQuestions.length&&!note.trim()){$('#status').textContent="请先勾选问题、添加自定义问题或填写补充记录。";return ''}
+ if(!selected.size&&!customQuestions.length&&!note.trim()&&!briefHasContent()){$('#status').textContent="请先勾选问题、添加自定义问题、填写病情速览或补充记录。";return ''}
  const today=ui.todayStr()
  const allQ=[...orderedIds().map(i=>questions[i]),...customQuestions]
- return [
+ const lines=[
   `白与光 · 皮肤科就诊清单（${today}）`,
   '========================================',
-  '',
-  ...allQ.map((q,n)=>`☐ ${n+1}. ${q}`),
-  '',
+  ''
+ ]
+ if(briefHasContent())lines.push('【病情速览】',briefSentence(),'')
+ if(allQ.length)lines.push(...allQ.map((q,n)=>`☐ ${n+1}. ${q}`),'')
+ else lines.push('（本次未勾选具体问题）','')
+ lines.push(
   note.trim()?'【补充记录】\n'+note.trim()+'\n':'',
   '【医生建议与复诊时间】',
   '________________________________________',
   '________________________________________',
   '下次复诊日期：__________________________'
- ].join('\n')
+ )
+ return lines.join('\n')
 }
 function bringDiaryToVisit(text){
  const base=note.split('\n\n【日记复诊摘要')[0].trim()
@@ -385,7 +417,11 @@ document.addEventListener('change',e=>{
   }
  }
 })
-document.addEventListener('input',e=>{if(e.target.id==='note'){note=e.target.value;saveVisitDraft()}})
+document.addEventListener('input',e=>{
+ if(e.target.id==='note'){note=e.target.value;saveVisitDraft()}
+ const map={briefSince:'since',briefArea:'area',briefTreat:'treat'}
+ if(map[e.target.id]){brief[map[e.target.id]]=e.target.value.slice(0,briefLimits[map[e.target.id]]);saveVisitDraft();syncBriefUi()}
+})
 document.addEventListener('keydown',e=>{
  if(e.key==='Enter'&&e.target.id==='customQInput'){e.preventDefault();$('#addCustomQ')?.click()}
 })
@@ -455,6 +491,11 @@ document.addEventListener('click',e=>{
   saveVisitDraft();syncVisitUi()
   if($('#status'))$('#status').textContent='已勾选初诊常问的 5 条问题，可继续增删或调整顺序。'
  }
+ if(btn.hasAttribute('data-trend')){
+  const val=btn.dataset.trend
+  brief.trend=brief.trend===val?'':val
+  saveVisitDraft();syncBriefUi()
+ }
  if(btn.id==='copyList'){const text=output();if(text)copyText(text,'就诊清单已复制','可直接粘贴到微信或手机备忘录')}
  if(btn.hasAttribute('data-option')){const idx=+btn.dataset.option;pick(idx,0);$('.compare').scrollIntoView({behavior:'smooth'});$('select').focus({preventScroll:true});ui.toast(`已放入方案 A：${options[idx][0]}`,{type:'info',duration:2200,id:'compare-pick'})}
  if(btn.hasAttribute('data-topic')){
@@ -465,7 +506,7 @@ document.addEventListener('click',e=>{
   document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',b===btn))
   document.querySelectorAll('.news').forEach((el,i)=>el.hidden=![true,i===0||i===2,i===1,i>2][+btn.dataset.filter])
  }
- if(btn.id==='reset'&&confirm('清空已选问题、自定义问题和补充记录？')){selected.clear();note='';customQuestions=[];qOrder=[];try{sessionStorage.removeItem(VISIT_KEY)}catch{};render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
+ if(btn.id==='reset'&&confirm('清空病情速览、已选问题、自定义问题和补充记录？')){selected.clear();note='';customQuestions=[];qOrder=[];brief=emptyBrief();try{sessionStorage.removeItem(VISIT_KEY)}catch{};render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
  if(btn.id==='print'&&output()){$('#paper').textContent=output();window.print()}
  if(btn.id==='save'&&output()){
   const link=document.createElement('a')

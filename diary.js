@@ -210,60 +210,83 @@ const diary=(()=>{
  function openPhotoCompare(entries){
   const withPhoto=entries.map((r,i)=>({r,i})).filter(x=>x.r.photo).sort((a,b)=>a.r.date.localeCompare(b.r.date)||b.i-a.i).map(x=>x.r)
   if(withPhoto.length<2)return
+  const areaCounts=new Map()
+  withPhoto.forEach(r=>areaCounts.set(r.area,(areaCounts.get(r.area)||0)+1))
+  const pairableAreas=[...areaCounts.entries()].filter(([,n])=>n>=2).map(([a,n])=>({area:a,n}))
   let dlg=$('#photoCompare')
   if(!dlg){dlg=document.createElement('dialog');dlg.id='photoCompare';dlg.className='photo-modal cmp-modal';document.body.appendChild(dlg)}
-  let left=0,right=withPhoto.length-1,zoom=1,mode='overlay'
-  const optionsHtml=sel=>withPhoto.map((r,k)=>`<option value="${k}" ${k===sel?'selected':''}>${esc(r.date)} · ${esc(r.area)}</option>`).join('')
+  let left=0,right=withPhoto.length-1,zoom=1,pos=50,fade=50,mode='overlay',areaFilter=''
+  const pool=()=>withPhoto.filter(r=>!areaFilter||r.area===areaFilter)
+  const optionsHtml=sel=>pool().map((r,k)=>`<option value="${k}" ${k===sel?'selected':''}>${esc(r.date)} · ${esc(r.area)}</option>`).join('')
   dlg.innerHTML=`<div class="between"><strong>照片前后对比</strong><button type="button" class="toggle-all" id="closeCompare">关闭</button></div>
-  <p class="cmp-tip">叠图模式拖动分界线（或拖动滑杆）：分界线左边是照片 A，右边是照片 B。观察复色建议在相近光线、距离和角度下拍摄。</p>
+  ${pairableAreas.length?`<label class="cmp-area-label"><small>只对比同一部位（避免拿手背和脸比）</small><select id="cmpAreaFilter"><option value="">全部有照片的部位</option>${pairableAreas.map(a=>`<option value="${esc(a.area)}">${esc(a.area)}（${a.n} 张）</option>`).join('')}</select></label>`:''}
   <div class="photo-pair-selects">
-   <label><small>照片 A（左 / 底层）</small><select id="cmpLeft">${optionsHtml(left)}</select></label>
+   <label><small id="cmpLabelA">照片 A（左 / 底层）</small><select id="cmpLeft">${optionsHtml(left)}</select></label>
    <button type="button" class="swap-btn" id="cmpSwap" title="交换 A 与 B" aria-label="交换照片 A 与 B">⇄</button>
-   <label><small>照片 B（右 / 上层）</small><select id="cmpRight">${optionsHtml(right)}</select></label>
+   <label><small id="cmpLabelB">照片 B（右 / 上层）</small><select id="cmpRight">${optionsHtml(right)}</select></label>
   </div>
+  <p class="cmp-mismatch" id="cmpMismatch" hidden>提示：当前 A 和 B 不是同一部位，位置对齐可能不准，建议在上面对应选择同一部位。</p>
   <div class="cmp-toolbar">
-   <div class="chips" style="margin:0"><button type="button" id="cmpModeOverlay" aria-pressed="true">滑动叠图</button><button type="button" id="cmpModeSide" aria-pressed="false">并排查看</button></div>
+   <div class="chips" style="margin:0"><button type="button" id="cmpModeOverlay" aria-pressed="true">滑动分界</button><button type="button" id="cmpModeFade" aria-pressed="false">渐变融合</button><button type="button" id="cmpModeSide" aria-pressed="false">并排查看</button></div>
    <div class="cmp-zoom"><small>缩放</small><button type="button" data-cmp-zoom="-1" aria-label="缩小">－</button><output id="cmpZoomLabel">100%</output><button type="button" data-cmp-zoom="1" aria-label="放大">＋</button></div>
   </div>
-  <div class="cmp-stage overlay" id="cmpStage" style="--pos:50%;--zoom:1">
+  <div class="cmp-stage overlay" id="cmpStage" style="--pos:50%;--zoom:1;--fade:0.5">
    <div class="cmp-cell cmp-cell-a"><img class="cmp-base" alt="照片 A"></div>
    <div class="cmp-cell cmp-cell-b"><img class="cmp-top" alt="照片 B"></div>
    <div class="cmp-divider" aria-hidden="true"></div>
   </div>
-  <label class="cmp-slider-label"><span>分界线位置</span><input type="range" id="cmpSlider" min="0" max="100" value="50" aria-label="分界线位置"></label>
-  <div class="cmp-captions"><span id="cmpCapL"></span><span id="cmpCapR"></span></div>`
+  <label class="cmp-slider-label"><span id="cmpSliderText">分界线位置</span><input type="range" id="cmpSlider" min="0" max="100" value="50" aria-label="分界线位置或照片 B 不透明度"></label>
+  <div class="cmp-captions"><span id="cmpCapL"></span><span id="cmpCapR"></span></div>
+  <p class="cmp-tip">观察复色建议在相近光线、距离和角度下拍摄。叠图/融合模式下可直接左右拖动画面。</p>`
   const stage=dlg.querySelector('#cmpStage'),slider=dlg.querySelector('#cmpSlider'),baseImg=dlg.querySelector('.cmp-base'),topImg=dlg.querySelector('.cmp-top')
   const syncImgs=()=>{
-   const A=withPhoto[left],B=withPhoto[right]
+   const list=pool(),A=list[left],B=list[right]
+   if(!A||!B)return
    baseImg.src=A.photo;topImg.src=B.photo
    dlg.querySelector('#cmpCapL').textContent=`A：${A.date} · ${A.area}（${A.type}）`
    dlg.querySelector('#cmpCapR').textContent=`B：${B.date} · ${B.area}（${B.type}）`
+   dlg.querySelector('#cmpMismatch').hidden=A.area===B.area
   }
+  const syncPos=v=>{pos=Math.max(0,Math.min(100,Math.round(+v||0)));stage.style.setProperty('--pos',pos+'%');if(mode==='overlay')slider.value=pos}
+  const syncFade=v=>{fade=Math.max(0,Math.min(100,Math.round(+v||0)));stage.style.setProperty('--fade',(fade/100).toFixed(2));if(mode==='fade')slider.value=fade}
   const syncView=()=>{
-   stage.classList.toggle('overlay',mode==='overlay');stage.classList.toggle('side',mode==='side')
+   stage.classList.toggle('overlay',mode==='overlay');stage.classList.toggle('fade',mode==='fade');stage.classList.toggle('side',mode==='side')
    dlg.querySelector('#cmpModeOverlay').setAttribute('aria-pressed',String(mode==='overlay'))
+   dlg.querySelector('#cmpModeFade').setAttribute('aria-pressed',String(mode==='fade'))
    dlg.querySelector('#cmpModeSide').setAttribute('aria-pressed',String(mode==='side'))
-   dlg.querySelector('.cmp-slider-label').hidden=mode!=='overlay'
+   dlg.querySelector('.cmp-slider-label').hidden=mode==='side'
+   dlg.querySelector('#cmpSliderText').textContent=mode==='fade'?'照片 B 不透明度':'分界线位置'
+   dlg.querySelector('#cmpLabelA').textContent=mode==='side'?'照片 A（左）':mode==='fade'?'照片 A（底层）':'照片 A（左 / 底层）'
+   dlg.querySelector('#cmpLabelB').textContent=mode==='side'?'照片 B（右）':mode==='fade'?'照片 B（上层 · 叠合）':'照片 B（右 / 上层）'
+   slider.value=mode==='fade'?fade:pos
+   stage.style.setProperty('--pos',pos+'%');stage.style.setProperty('--fade',(fade/100).toFixed(2))
    stage.style.setProperty('--zoom',zoom)
    dlg.querySelector('#cmpZoomLabel').textContent=Math.round(zoom*100)+'%'
   }
-  const syncPos=v=>{const n=Math.max(0,Math.min(100,Math.round(+v||0)));stage.style.setProperty('--pos',n+'%');slider.value=n}
+  const renderSelects=()=>{
+   dlg.querySelector('#cmpLeft').innerHTML=optionsHtml(left)
+   dlg.querySelector('#cmpRight').innerHTML=optionsHtml(right)
+   dlg.querySelector('#cmpLeft').value=left;dlg.querySelector('#cmpRight').value=right
+  }
   dlg.querySelector('#closeCompare').onclick=()=>dlg.close()
   dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
+  const areaSel=dlg.querySelector('#cmpAreaFilter')
+  if(areaSel)areaSel.onchange=e=>{areaFilter=e.target.value;left=0;right=pool().length-1;renderSelects();syncImgs();syncView()}
   dlg.querySelector('#cmpLeft').onchange=e=>{left=+e.target.value;syncImgs()}
   dlg.querySelector('#cmpRight').onchange=e=>{right=+e.target.value;syncImgs()}
   dlg.querySelector('#cmpSwap').onclick=()=>{[left,right]=[right,left];dlg.querySelector('#cmpLeft').value=left;dlg.querySelector('#cmpRight').value=right;syncImgs()}
   dlg.querySelector('#cmpModeOverlay').onclick=()=>{mode='overlay';syncView()}
+  dlg.querySelector('#cmpModeFade').onclick=()=>{mode='fade';syncView()}
   dlg.querySelector('#cmpModeSide').onclick=()=>{mode='side';syncView()}
   dlg.querySelector('.cmp-zoom').onclick=e=>{
    const b=e.target.closest('[data-cmp-zoom]');if(!b)return
    zoom=Math.max(1,Math.min(3,Math.round((zoom+(+b.dataset.cmpZoom>0?.25:-.25))*100)/100));syncView()
   }
-  slider.oninput=e=>syncPos(e.target.value)
+  slider.oninput=e=>{if(mode==='fade')syncFade(e.target.value);else syncPos(e.target.value)}
   let dragging=false
-  const posFromEvent=e=>{const r=stage.getBoundingClientRect();if(r.width)syncPos((e.clientX-r.left)/r.width*100)}
-  stage.onpointerdown=e=>{if(mode!=='overlay')return;dragging=true;posFromEvent(e);try{stage.setPointerCapture(e.pointerId)}catch{}}
-  stage.onpointermove=e=>{if(dragging)posFromEvent(e)}
+  const posFromEvent=e=>{const r=stage.getBoundingClientRect();if(!r.width)return;const v=(e.clientX-r.left)/r.width*100;if(mode==='fade')syncFade(v);else syncPos(v)}
+  stage.onpointerdown=e=>{if(mode==='side')return;dragging=true;posFromEvent(e);try{stage.setPointerCapture(e.pointerId)}catch{}}
+  stage.onpointermove=e=>{if(dragging&&mode!=='side')posFromEvent(e)}
   stage.onpointerup=stage.onpointercancel=()=>{dragging=false}
   syncImgs();syncView()
   dlg.showModal()
@@ -386,7 +409,7 @@ const diary=(()=>{
    await record(s.v,next)
    if(s!==session)return
    s.v=next;s.entries=items;s.dirty=true;show('已加密保存。')
-   ui.toast('已加密保存',{type:'success',duration:2400})
+   ui.toast('已加密保存',{type:'success',duration:2400,id:'diary-save'})
   }catch(err){if(s===session){const warn=$('#warning');warn.textContent='未保存。'+err.message;warn.scrollIntoView()}}
   finally{s.busy=false}
  }
@@ -399,6 +422,7 @@ const diary=(()=>{
   <label>类型<select name="type">${['日常变化','治疗','复诊','费用'].map(x=>`<option>${x}</option>`).join('')}</select></label>
   <label>支出（元）<input name="cost" min="0" max="9999999" step="0.01" type="number"></label><label>下次复诊<input name="next" type="date"></label></div>
   <label>部位或标题<input name="area" maxlength="60" required placeholder="例如：左手手背、右侧额角"></label>
+  <p class="last-area-ref" id="lastAreaRef" hidden></p>
   <label>变化、治疗经过或医生嘱咐<textarea name="note" maxlength="4000" placeholder="例如：照光第 4 周，白斑边缘有少量色素点；医生嘱咐…"></textarea></label>
   <div class="dropzone" id="photoZone"><label style="margin:0">照片（可选，支持拖拽，最长边压缩到 1400 像素）<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="dz-meta">支持 JPEG、PNG 或 WebP（12 MB 以内），仅本地加密保存</div><div class="dz-preview" hidden></div></div>
   ${r?.photo?'<label><input type="checkbox" name="drop"> 移除原照片</label>':''}
@@ -407,6 +431,15 @@ const diary=(()=>{
   ui.bindDropzone($('#photoZone'),{emptyText:'支持 JPEG、PNG 或 WebP（12 MB 以内），仅本地加密保存'})
   if(r)for(const k of ['date','type','area','cost','next','note'])f.elements[k].value=r[k]
   f._initial={};for(const k of ['date','type','cost','next','area','note'])f._initial[k]=f.elements[k].value
+  const updateLastRef=()=>{
+   const ref=f.querySelector('#lastAreaRef');if(!ref||!session)return
+   const a=f.elements.area.value.trim()
+   const prev=a?s.entries.find((r,idx)=>idx!==i&&r.area===a):null
+   if(prev){ref.textContent=`上次同部位记录（${prev.date} · ${prev.type}）：${(prev.note||'无文字备注').slice(0,80)}`;ref.hidden=false}
+   else ref.hidden=true
+  }
+  f.elements.area.addEventListener('input',updateLastRef)
+  updateLastRef()
   $('#dismiss').onclick=()=>f.remove()
   f.scrollIntoView({block:'nearest'})
   f.onsubmit=async e=>{

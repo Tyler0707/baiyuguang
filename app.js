@@ -217,7 +217,7 @@ function output(){
  return lines.join('\n')
 }
 function bringDiaryToVisit(text,nextDate){
- const base=note.split('\n\n【日记复诊摘要')[0].trim()
+ const base=note.split(/(?:^|\n\n)【(?:日记复诊摘要|复诊备战摘要)/)[0].trim()
  note=((base?base+'\n\n':'')+text).slice(0,2000)
  if(ui.isValidYmd(nextDate))visitNext.date=nextDate
  saveVisitDraft()

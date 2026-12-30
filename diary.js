@@ -191,7 +191,7 @@ const diary=(()=>{
   let dlg=$('#photoCompare')
   if(!dlg){dlg=document.createElement('dialog');dlg.id='photoCompare';dlg.className='photo-modal cmp-modal';document.body.appendChild(dlg)}
   const initFilter=(typeof initialArea==='string'&&(areaCounts.get(initialArea)||0)>=2)?initialArea:''
-  let left=0,right=0,zoom=1,pos=50,fade=50,mode='overlay',areaFilter=initFilter
+  let left=0,right=0,zoom=1,pos=50,fade=50,mode='overlay',areaFilter=initFilter,bx=0,by=0
   const pool=()=>withPhoto.filter(r=>!areaFilter||r.area===areaFilter)
   right=pool().length-1
   const optionsHtml=sel=>pool().map((r,k)=>`<option value="${k}" ${k===sel?'selected':''}>${esc(r.date)} · ${esc(r.area)}</option>`).join('')
@@ -205,14 +205,16 @@ const diary=(()=>{
   <p class="cmp-mismatch" id="cmpMismatch" hidden>提示：当前 A 和 B 不是同一部位，位置对齐可能不准，建议在上面对应选择同一部位。</p>
   <div class="cmp-toolbar">
    <div class="chips" style="margin:0"><button type="button" id="cmpModeOverlay" aria-pressed="true">滑动分界</button><button type="button" id="cmpModeFade" aria-pressed="false">渐变融合</button><button type="button" id="cmpModeSide" aria-pressed="false">并排查看</button></div>
-   <div class="cmp-zoom"><small>缩放</small><button type="button" data-cmp-zoom="-1" aria-label="缩小">－</button><output id="cmpZoomLabel">100%</output><button type="button" data-cmp-zoom="1" aria-label="放大">＋</button></div>
+   <div class="cmp-zoom"><button type="button" class="cmp-grid-btn" id="cmpGridToggle" aria-pressed="false" title="叠加九宫格参照线，便于对齐关节纹或五官轮廓">网格线</button><small>缩放</small><button type="button" data-cmp-zoom="-1" aria-label="缩小">－</button><output id="cmpZoomLabel">100%</output><button type="button" data-cmp-zoom="1" aria-label="放大">＋</button></div>
   </div>
-  <div class="cmp-stage overlay" id="cmpStage" style="--pos:50%;--zoom:1;--fade:0.5">
+  <div class="cmp-stage overlay" id="cmpStage" style="--pos:50%;--zoom:1;--fade:0.5;--bx:0px;--by:0px">
    <div class="cmp-cell cmp-cell-a"><img class="cmp-base" alt="照片 A"></div>
    <div class="cmp-cell cmp-cell-b"><img class="cmp-top" alt="照片 B"></div>
    <div class="cmp-divider" aria-hidden="true"></div>
+   <div class="cmp-grid-lines" id="cmpGridLines" aria-hidden="true" hidden></div>
   </div>
   <label class="cmp-slider-label"><span id="cmpSliderText">分界线位置</span><input type="range" id="cmpSlider" min="0" max="100" value="50" aria-label="分界线位置或照片 B 不透明度"></label>
+  <div class="cmp-nudge" id="cmpNudgeBar"><span class="cmp-nudge-label">B 图对齐微调</span><button type="button" data-nudge="-4,0" aria-label="照片 B 向左微调">←</button><button type="button" data-nudge="0,-4" aria-label="照片 B 向上微调">↑</button><button type="button" data-nudge="0,4" aria-label="照片 B 向下微调">↓</button><button type="button" data-nudge="4,0" aria-label="照片 B 向右微调">→</button><button type="button" class="cmp-nudge-reset" id="cmpNudgeReset">复位</button><output id="cmpOffsetLabel" aria-live="off">0, 0</output></div>
   <div class="cmp-captions"><span id="cmpCapL"></span><span id="cmpCapR"></span></div>
   <p class="cmp-tip">观察复色建议在相近光线、距离和角度下拍摄。叠图/融合模式下可直接左右拖动画面。</p>`
   const stage=dlg.querySelector('#cmpStage'),slider=dlg.querySelector('#cmpSlider'),baseImg=dlg.querySelector('.cmp-base'),topImg=dlg.querySelector('.cmp-top')
@@ -238,6 +240,9 @@ const diary=(()=>{
    slider.value=mode==='fade'?fade:pos
    stage.style.setProperty('--pos',pos+'%');stage.style.setProperty('--fade',(fade/100).toFixed(2))
    stage.style.setProperty('--zoom',zoom)
+   stage.style.setProperty('--bx',bx+'px');stage.style.setProperty('--by',by+'px')
+   dlg.querySelector('#cmpOffsetLabel').textContent=`${bx}, ${by}`
+   dlg.querySelector('#cmpNudgeBar').hidden=mode==='side'
    dlg.querySelector('#cmpZoomLabel').textContent=Math.round(zoom*100)+'%'
   }
   const renderSelects=()=>{
@@ -258,6 +263,16 @@ const diary=(()=>{
   dlg.querySelector('.cmp-zoom').onclick=e=>{
    const b=e.target.closest('[data-cmp-zoom]');if(!b)return
    zoom=Math.max(1,Math.min(3,Math.round((zoom+(+b.dataset.cmpZoom>0?.25:-.25))*100)/100));syncView()
+  }
+  dlg.querySelector('#cmpGridToggle').onclick=e=>{
+   const g=dlg.querySelector('#cmpGridLines'),next=g.hidden
+   g.hidden=!next;e.currentTarget.setAttribute('aria-pressed',String(next))
+  }
+  dlg.querySelector('#cmpNudgeBar').onclick=e=>{
+   const reset=e.target.closest('#cmpNudgeReset'),b=e.target.closest('[data-nudge]')
+   if(!reset&&!b)return
+   if(reset){bx=0;by=0}else{const [dx,dy]=b.dataset.nudge.split(',').map(Number);bx=Math.max(-80,Math.min(80,bx+dx));by=Math.max(-80,Math.min(80,by+dy))}
+   syncView()
   }
   slider.oninput=e=>{if(mode==='fade')syncFade(e.target.value);else syncPos(e.target.value)}
   let dragging=false
@@ -315,9 +330,9 @@ const diary=(()=>{
    <div class="kpi-card"><small>已填写费用合计</small><span class="kpi-val" id="diaryCost">¥0.00</span></div>
   </div>
   ${upcoming?`<div class="followup-banner"><div><strong>📅 下次复诊：${esc(upcoming)}</strong> <span>${daysLeft===0?'就在今天，别忘带就诊清单':'还有 '+daysLeft+' 天'}</span></div><button type="button" class="toggle-all" id="exportNextIcs">加入日历 .ics</button></div>`:''}
-  <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button>${photoCount>=2?'<button type="button" class="btn outline" id="comparePhotos">对比两张照片</button>':''}<button id="archive" class="more">导出加密备份</button></div>
+  <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button>${photoCount>=2?'<button type="button" class="btn outline" id="comparePhotos">对比两张照片</button>':''}${entries.length?'<button type="button" class="btn outline" id="openPrepCard">复诊备战单</button>':''}<button id="archive" class="more">导出加密备份</button></div>
   <p class="backup-hint" id="backupHint" ${s.dirty?'':'hidden'}>💾 本次有尚未导出备份的新改动；换手机、换浏览器或清理数据前请先导出加密备份。</p>
-  <p role="status">${message}</p><div id="pendingArchiveSlot"></div><div id="editor"></div>
+  <p role="status">${message}</p><div id="pendingArchiveSlot"></div><div id="visitPrepSlot"></div><div id="editor"></div>
   ${entries.length?`<div class="chips diary-view-chips" id="diaryViewChips" style="margin:14px 0 8px"><button type="button" data-dview="timeline" aria-pressed="true">时间线</button><button type="button" data-dview="area" aria-pressed="false">按部位汇总</button></div>`:''}
   ${entries.length?`<div class="chips" id="diaryChips" style="margin:4px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
   <div id="timeline">${entries.map((r,i)=>`<article class="entry" data-etype="${esc(r.type)}"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
@@ -340,6 +355,35 @@ const diary=(()=>{
   ui.animateNumber($('#diaryCost'),totalCost,{prefix:'¥',decimals:2})
   if($('#exportNextIcs'))$('#exportNextIcs').onclick=()=>exportIcs(upcoming,upcomingEntry.area)
   if($('#comparePhotos'))$('#comparePhotos').onclick=()=>openPhotoCompare(entries)
+  if($('#openPrepCard'))$('#openPrepCard').onclick=()=>{
+   const slot=$('#visitPrepSlot');if(!slot||s!==session||s.busy)return
+   if(slot.innerHTML){slot.innerHTML='';return}
+   const nextDate=upcoming||''
+   const reviews=entries.filter(r=>r.type==='复诊').slice().sort((a,b)=>b.date.localeCompare(a.date))
+   const lastReview=reviews[0]||null
+   const recent=lastReview?entries.filter(r=>r.date>lastReview.date):entries.slice(0,8)
+   const areas=[...new Set(recent.map(r=>r.area).filter(Boolean))].slice(0,6)
+   const cost=Math.round(recent.reduce((n,r)=>n+(Number(r.cost)>0?Number(r.cost):0),0)*100)/100
+   const lines=[nextDate?`下次复诊：${nextDate}`:'下次复诊：待与医生确认（可在日记记录里填写「下次复诊」日期）',`整理日期：${todayStr}`]
+   if(lastReview){
+    lines.push(`上次医嘱参考（${lastReview.date} · ${lastReview.area||'复诊'}）：${(lastReview.note||'').trim()||'（上次未写医嘱文字）'}`)
+    lines.push(`自上次复诊（${lastReview.date}）以来：新增 ${recent.length} 条记录`+(areas.length?`（部位：${areas.join('、')}）`:'')+(cost>0?`，新花费 ¥${cost}`:'')+(recent.length?'':'，可补充近期变化或直接口述'))
+   }else{
+    lines.push('日记里还没有「复诊」类型记录。本次看诊后可在「类型」里选「复诊」记下医嘱，下次这里会自动对照。')
+   }
+   const pts=recent.filter(r=>(r.note||'').trim()).slice(0,5)
+   if(pts.length)lines.push('近期记录要点：\n'+pts.map(r=>`- ${r.date}${r.area?' '+r.area:''}：${r.note.trim().replace(/\s+/g,' ').slice(0,70)}`).join('\n'))
+   const text=`【复诊备战摘要】\n${lines.join('\n')}`.slice(0,1600)
+   slot.innerHTML=`<div class="prep-card" id="visitPrepCard"><div class="between"><strong>本次复诊备战摘要</strong><button type="button" class="more" id="closePrepCard">收起</button></div><div class="prep-preview" id="prepPreview"></div><div class="actions" style="margin:10px 0 0"><button type="button" class="btn" id="usePrepForVisitBtn">带入就诊清单</button><button type="button" class="btn outline" id="copyPrepBtn">复制摘要</button></div><p class="archive-hint-note">带入后日记会自动锁定；摘要明文暂存在当前标签页的就诊清单里，可继续勾选问题或修改。</p></div>`
+   slot.querySelector('#prepPreview').textContent=text
+   slot.querySelector('#closePrepCard').onclick=()=>{slot.innerHTML=''}
+   slot.querySelector('#copyPrepBtn').onclick=async()=>{const ok=await ui.copyText(text);ui.toast(ok?'备战摘要已复制':'复制失败，请直接全选文字复制',{type:ok?'success':'error',id:'prep-copy'})}
+   slot.querySelector('#usePrepForVisitBtn').onclick=()=>{
+    if(s!==session||s.busy)return
+    if(!confirm('将把这份复诊备战摘要放入就诊清单的补充记录（明文暂存于当前标签页），并自动锁定日记。确定继续吗？'))return
+    bringDiaryToVisit(text,nextDate)
+   }
+  }
   if($('#diaryChips'))$('#diaryChips').onclick=e=>{
    const b=e.target.closest('[data-dtype]')
    if(!b)return

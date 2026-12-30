@@ -789,4 +789,10 @@ button:disabled{opacity:.6;cursor:default}
 .area-tools-actions{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
 .area-tools-actions .btn{min-height:44px;padding:8px 15px;font-size:13.5px;white-space:nowrap}
 @media(max-width:640px){.area-tools{align-items:flex-start;flex-direction:column}.area-tools-actions{width:100%;justify-content:flex-start}}
+/* v18: Trial favorites */
+#onlyFav{min-height:44px;padding:6px 10px;border-radius:999px;white-space:nowrap}
+#onlyFav[aria-pressed=true]{background:#e6f3ec;color:var(--green-dark);box-shadow:0 0 0 1px var(--green) inset}
+.trial-fav-btn{min-height:44px;padding:8px 14px;font-size:13.5px;white-space:nowrap}
+.trial-fav-btn[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.trial-fav-btn[aria-pressed=true]:hover{background:var(--green-dark);border-color:var(--green-dark);color:#fff}
 

@@ -40,6 +40,18 @@ const briefLimits={since:40,area:60,trend:20,treat:100}
 const VISIT_KEY='baiyuguang-visit-draft-v1'
 const ARCHIVE_KEY='baiyuguang-pending-archive-v1'
 const questions=[...prompts,...options.map(o=>o[5])]
+const AD_VERIFY_QUESTION='有人向我推荐一种宣称能治白癜风的方法或产品（我可以把资料或照片给医生看），请问它的成分、证据和风险靠谱吗？我适合接触吗？'
+const SCENE_PACKS=[
+ {key:'first',title:'第一次确诊',desc:'确诊依据 · 分型分期 · 第一步',ids:[0,1,2,3,4],custom:['白癜风会遗传给家人或下一代吗？家人需要做什么检查吗？']},
+ {key:'adjust',title:'复诊看效果、调方案',desc:'效果评估 · 维持还是调整',ids:[2,3,4,5,7],custom:['现在用的药和光疗哪些继续、哪些调整或暂停？按什么标准判断有没有效果？']},
+ {key:'light',title:'照光（光疗）怎么安排',desc:'UVB / 308 · 红痒漏照 · 家用设备',ids:[],custom:['我的部位和面积更适合医院窄谱 UVB 还是 308 准分子激光？一般按什么节奏评估效果？','照光后发红、发痒或不小心漏照一次，下次该怎么处理？','家用光疗设备适合我的病情吗？如果要在家照，由谁指导参数和记录？']},
+ {key:'meds',title:'用药与副作用顾虑',desc:'涂哪里 · 刺激反应 · 联合用药',ids:[5],custom:['这些外用药分别涂哪些部位？眼周、嘴唇和皮薄的地方能不能用？','出现灼热、刺痛、起痘或皮肤变薄等情况时，是继续观察还是尽快复诊？','几种药或药膏能不能同一天用？先后顺序和间隔要注意什么？']},
+ {key:'life',title:'备孕哺乳与日常生活',desc:'备孕哺乳 · 饮食运动防晒',ids:[8],custom:['近期有备孕、怀孕或哺乳计划，目前的检查和治疗需要怎么调整？','饮食忌口、运动出汗、游泳和日常防晒，哪些真正有影响、哪些不用过度紧张？']},
+ {key:'cost',title:'费用、医保与少跑腿',desc:'费用报销 · 复诊间隔',ids:[4,6],custom:['常用药、外用药和光疗大概怎么收费？哪些能走医保或门诊统筹？']}
+]
+function scenePackCardHtml(){
+ return `<div class="scene-card visit-hide-consult" id="scenePackCard"><div class="between"><h2>按就诊场景一键备题</h2><small class="badge badge-recruiting">保留已选 · 自动去重</small></div><p class="picker-note">不知道从何问起？选一个最接近这次看诊目的的场景，把相关问题先装进清单，再按自己的情况增删或调整顺序。</p><div class="scene-grid">${SCENE_PACKS.map(p=>`<button type="button" class="scene-btn" data-scene="${p.key}"><strong>${esc(p.title)}</strong><small>${p.ids.length+p.custom.length} 题 · ${esc(p.desc)}</small></button>`).join('')}</div></div>`
+}
 function loadVisitDraft(){
  try{
   const raw=sessionStorage.getItem(VISIT_KEY)
@@ -101,7 +113,7 @@ function read(k,idx){
  const mins=Math.max(1,Math.round(chars/380))
  return pagehead(k,intros[k])+`<div class="narrow block"><div class="reading-bar">${k==='stories'?'<a href="#cases" class="btn outline">查阅治疗案例库 →</a>':`<small>共 ${articles[k].length} 篇导读 · 预计阅读约 ${mins} 分钟</small>`}<button type="button" class="toggle-all" data-toggle-all="open">展开全部</button></div>${articles[k].map(([title,a,b,r],i)=>{
   const m=k==='support'?(a+b).match(/「([^」]{6,})」/):null
-  return `<details id="item${i}" ${i===idx?'open':''}><summary>${title}</summary><p>${a}</p><p>${b}</p>${m?`<button type="button" class="quote-copy" data-copy-quote="${esc(m[1])}">复制这句表达</button>`:''}${cite(r)}</details>`
+  return `<details id="item${i}" ${i===idx?'open':''}><summary>${title}</summary><p>${a}</p><p>${b}</p>${m?`<button type="button" class="quote-copy" data-copy-quote="${esc(m[1])}">复制这句表达</button>`:''}${k==='life'&&i===3?`<div class="article-ask"><button type="button" class="btn outline" data-ask-q="${esc(AD_VERIFY_QUESTION)}">把「请医生核实疗法/偏方」加入就诊清单</button></div>`:''}${cite(r)}</details>`
  }).join('')}<div class="actions"><a href="#${k==='support'?'life':'treatment'}" class="btn">${k==='support'?'日常生活':'比较治疗方案'} ${icon('arrow')}</a><a class="btn outline" href="#visit">准备就诊清单</a></div></div>`
 }
 function newsPage(){
@@ -117,8 +129,8 @@ const treatmentPresets=[
 function treatment(){
  return pagehead('treatment','任选两项并排阅读。各方案的目标和证据不同，排列顺序不代表优先级。请和皮肤科医生确认适用性。')+
  `<div class="wrap block"><div class="presets" aria-label="常见对比组合"><small>常见对比：</small>${treatmentPresets.map(([label,a,b],i)=>`<button type="button" data-preset="${i}" aria-pressed="${pair[0]===a&&pair[1]===b}">${label}</button>`).join('')}</div><div class="compare-bar"><div class="compare"><label><div class="compare-label"><small>方案 A</small><span class="badge badge-recruiting" id="kindA"></span></div><select aria-label="方案A" data-side="0">${options.map(([t],i)=>`<option value="${i}" ${i===pair[0]?'selected':''}>${t}</option>`).join('')}</select></label><button type="button" class="swap-btn" id="swapCompare" title="互换方案 A 与 B" aria-label="互换方案 A 与 B">⇄</button><label><div class="compare-label side-b"><small>方案 B</small><span class="badge badge-active" id="kindB"></span></div><select aria-label="方案B" data-side="1">${options.map(([t],i)=>`<option value="${i}" ${i===pair[1]?'selected':''}>${t}</option>`).join('')}</select></label></div></div><div id="fields"></div>
- <div class="actions"><a href="#visit" class="btn">查看就诊清单 ${icon('arrow')}</a><a class="more" href="#research">查阅研究进展 ${icon('arrow')}</a></div>
- <h2 class="sub">全部治疗与护理选择</h2><div class="choices">${options.map(([title,kind],i)=>`<button data-option="${i}"><small>${kind}</small><b>${title}</b>${icon('arrow')}</button>`).join('')}</div><p>点选条目可将它放在左栏。费用受地区、治疗面积和医保政策影响，可用清单向医院确认。本站仅列部分选择，不提供处方、剂量或自行照光参数。</p></div>`
+ <div class="actions"><a href="#visit" class="btn">查看就诊清单 ${icon('arrow')}</a><button type="button" class="btn outline" id="bringCompareToVisit">把这两个方案的问题带去问医生</button><a class="more" href="#research">查阅研究进展 ${icon('arrow')}</a></div>
+ <h2 class="sub">全部治疗与护理选择</h2><div class="choices">${options.map(([title,kind],i)=>`<button data-option="${i}"><small>${kind}</small><b>${title}</b>${icon('arrow')}</button>`).join('')}</div><p>点选条目可将它放在左栏。费用受地区、治疗面积和医保政策影响，可用清单向医院确认。本站仅列部分选择，不提供处方、剂量或自行照光参数。</p><p class="ask-ad-line">看到宣传里的「包治」「偏方」或别人推荐的疗法拿不准？<button type="button" class="more" id="askVerifyTherapy">把「请医生核实疗法是否靠谱」加入就诊清单</button></p></div>`
 }
 function fields(){
  if($('#kindA'))$('#kindA').textContent=options[pair[0]][1]
@@ -206,6 +218,7 @@ function visit(){
  <label class="brief-treat-label">正在用或以前用过的治疗 / 药物<input type="text" id="briefTreat" maxlength="100" autocomplete="off" placeholder="例如：正在照 308，外涂他克莫司；去年口服过激素（没用过就写暂未治疗）" value="${esc(brief.treat)}"></label>
  <p class="brief-preview" id="briefPreview">${briefHasContent()?esc(briefSentence()):'填上面任意几项后，这里会实时拼成一句给医生看的病情概述，放在清单最开头。'}</p>
  </div>
+ ${scenePackCardHtml()}
  ${consultMode?consultBarHtml():''}
  <div class="between visit-q-head"><h2>${consultMode?'按顺序逐题速记':'我的提问顺序'}</h2><div class="actions" style="margin:0;gap:8px"><button type="button" class="toggle-all" id="consultToggle" aria-pressed="${consultMode}">${consultMode?'返回编辑':'进入诊中速记'}</button><button type="button" class="toggle-all" id="pickStarter">勾选初诊常问</button><strong id="count" aria-live="polite">已选 ${total} 条</strong></div></div>
  <div class="pq-box" id="priorityBox">${priorityHtml()}</div>
@@ -247,6 +260,55 @@ function output(){
   '下次复诊日期：'+(visitNext.date||'__________________________')
  )
  return lines.join('\n')
+}
+function addCustomQuestionsOnce(list){
+ const added=[],skippedDup=[],skippedCap=[]
+ for(const raw of list){
+  const q=String(raw||'').replace(/\s+/g,' ').trim().slice(0,160)
+  if(!q)continue
+  if(customQuestions.some(x=>x.trim()===q)||added.includes(q)){skippedDup.push(q);continue}
+  if(customQuestions.length+added.length>=20){skippedCap.push(q);continue}
+  added.push(q)
+ }
+ if(added.length){customQuestions.push(...added);saveVisitDraft()}
+ return {added,skippedDup,skippedCap,skipped:[...skippedDup,...skippedCap]}
+}
+function applyScenePack(key){
+ const pack=SCENE_PACKS.find(p=>p.key===key)
+ if(!pack)return
+ const had=new Set(selected)
+ const validIds=pack.ids.filter(i=>Number.isInteger(i)&&i>=0&&i<questions.length)
+ const newIds=validIds.filter(i=>!had.has(i))
+ pack.ids.forEach(i=>{if(Number.isInteger(i)&&i>=0&&i<questions.length)selected.add(i)})
+ const res=addCustomQuestionsOnce(pack.custom)
+ saveVisitDraft()
+ if($('#priorityBox'))syncVisitUi()
+ counter(true)
+ const addedCount=newIds.length+res.added.length
+ const skippedCount=validIds.length-newIds.length+res.skippedDup.length
+ const capNote=res.skippedCap.length?`（另有 ${res.skippedCap.length} 条场景补充题因自定义已达 20 条上限未加入）`:''
+ if($('#status')){
+  $('#status').textContent=addedCount
+   ?`已按「${pack.title}」场景加入 ${addedCount} 条问题${res.added.length?`（含 ${res.added.length} 条场景补充题）`:''}${skippedCount?`，自动跳过 ${skippedCount} 条已在清单中的重复项`:''}。${capNote}可在上方调整顺序。`
+   :res.skippedCap.length
+    ?`已按「${pack.title}」勾选场景常见题。${capNote}`
+    :`「${pack.title}」场景的问题已经全部在清单里了，可直接调整顺序或进入诊中速记。`
+ }
+ ui.toast(addedCount?`已加入「${pack.title}」场景问题`:(res.skippedCap.length?'自定义问题已达 20 条上限':'该场景问题已在清单中'),{type:addedCount?'success':'info',id:'scene-pack',description:addedCount?`新增 ${addedCount} 条${skippedCount?`，跳过 ${skippedCount} 条重复`:''}${res.skippedCap.length?`，${res.skippedCap.length} 条补充题因满 20 条未加`:''}`:(res.skippedCap.length?'可先在清单里移除一些自定义问题再试':'无需重复添加')})
+}
+function offerCustomQuestion(q){
+ const clean=String(q||'').replace(/\s+/g,' ').trim().slice(0,160)
+ if(!clean)return
+ const res=addCustomQuestionsOnce([clean])
+ counter(res.added.length>0)
+ if($('#priorityBox'))syncVisitUi()
+ if(res.added.length){
+  if($('#status'))$('#status').textContent=`已加入 1 条问题（当前清单共 ${selected.size+customQuestions.length} 条）。`
+  ui.toast('已加入就诊清单',{type:'success',description:clean.slice(0,36)+(clean.length>36?'…':''),id:'ask-q',action:{label:'查看清单',onClick:()=>{location.hash='visit'}},duration:4200})
+ }else{
+  const isCap=res.skippedCap.length>0
+  ui.toast(isCap?'自定义问题已达 20 条上限':'这个问题已在清单里了',{type:'info',id:'ask-q-dup',description:isCap?'可先移除一些自定义问题，再回来添加':clean.slice(0,36)+(clean.length>36?'…':''),action:{label:'查看清单',onClick:()=>{location.hash='visit'}},duration:3600})
+ }
 }
 function bringDiaryToVisit(text,nextDate){
  const base=note.split(/(?:^|\n\n)【(?:日记复诊摘要|复诊备战摘要)/)[0].trim()
@@ -527,6 +589,25 @@ document.addEventListener('click',e=>{
   }
  }
  if(!btn)return
+ if(btn.hasAttribute('data-scene')){applyScenePack(btn.dataset.scene);return}
+ if(btn.hasAttribute('data-ask-trial')){
+  const id=String(btn.dataset.askTrial||'').trim()
+  if(!/^NCT\d{8}$/.test(id))return
+  const name=String(btn.dataset.trialName||'').replace(/\s+/g,' ').trim().slice(0,40)
+  offerCustomQuestion(`我在网站看到一项白癜风临床试验（${id}${name?`：${name}`:''}），我的情况适合咨询参加吗？需要满足哪些入组条件？`)
+  return
+ }
+ if(btn.hasAttribute('data-ask-q')){offerCustomQuestion(btn.dataset.askQ);return}
+ if(btn.id==='askVerifyTherapy'){offerCustomQuestion(AD_VERIFY_QUESTION);return}
+ if(btn.id==='bringCompareToVisit'){
+  const [a,b]=pair
+  selected.add(prompts.length+a);selected.add(prompts.length+b)
+  saveVisitDraft();counter(true)
+  const msg=`已把「${options[a][0]}」与「${options[b][0]}」的对比问题加入就诊清单`
+  if(location.hash==='#visit'){render();setTimeout(()=>ui.toast(msg,{type:'success'}),80)}
+  else{location.hash='visit';setTimeout(()=>ui.toast(msg,{type:'success'}),150)}
+  return
+ }
  if(btn.id==='swapCompare'){pair.reverse();fields();ui.toast('已互换方案 A 与方案 B',{type:'info',duration:1800,id:'compare-pick'})}
  if(btn.hasAttribute('data-preset')){
   const [label,a,b]=treatmentPresets[+btn.dataset.preset]

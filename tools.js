@@ -4,10 +4,10 @@ const patientTools=['trials','cases','diary','map']
 const toolLinks=()=>`<div class="toolLinks wrap">${patientTools.map(id=>`<a href="#${id}" ${location.hash.split('/')[0]==='#'+id?'aria-current="page"':''}>${icon(id)}${toolsNav[id]}</a>`).join('')}</div>`
 const esc=x=>String(x).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[s]))
 function outside(url,label){return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`}
-function download(name,text){
+function download(name,data,type){
  const link=document.createElement('a')
  link.download=name
- link.href=URL.createObjectURL(new Blob([text],{type:name.endsWith('.txt')?'text/plain;charset=utf-8':'application/json'}))
+ link.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:type||(name.endsWith('.txt')?'text/plain;charset=utf-8':name.endsWith('.csv')?'text/csv;charset=utf-8':'application/json')}))
  link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }

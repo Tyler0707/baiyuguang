@@ -184,6 +184,73 @@ const diary=(()=>{
   dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
   dlg.showModal()
  }
+ function drawCompareImage(o){
+  return new Promise((resolve,reject)=>{
+   try{
+    const sw=Math.max(1,o.width),sh=Math.max(1,o.height)
+    const W=Math.round(Math.min(1600,Math.max(960,sw*2))/2)*2
+    const S=W/sw
+    const imgH=Math.max(1,Math.round(sh*S))
+    const footH=Math.round(W*0.105)
+    const cv=document.createElement('canvas');cv.width=W;cv.height=imgH+footH
+    const ctx=cv.getContext('2d')
+    const fill=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+    const drawImg=(img,rect,opt={})=>{
+     const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height
+     if(!iw||!ih)return
+     const k=Math.min(rect.w/iw,rect.h/ih)*o.zoom
+     const dw=iw*k,dh=ih*k
+     const cx=rect.x+rect.w/2+(opt.tx||0),cy=rect.y+rect.h/2+(opt.ty||0)
+     ctx.save()
+     if(opt.clip){ctx.beginPath();ctx.rect(opt.clip.x,opt.clip.y,opt.clip.w,opt.clip.h);ctx.clip()}
+     ctx.globalAlpha=opt.alpha==null?1:opt.alpha
+     ctx.drawImage(img,cx-dw/2,cy-dh/2,dw,dh)
+     ctx.restore()
+    }
+    const zoom=Math.max(1,+o.zoom||1),tx=(+o.bx||0)*S,ty=(+o.by||0)*S
+    if(o.mode==='side'){
+     fill(0,0,W,imgH,'#cfdad3')
+     const gap=Math.max(2,Math.round(4*S)),cw=(W-gap)/2
+     fill(0,0,cw,imgH,'#e9eeea');drawImg(o.imgA,{x:0,y:0,w:cw,h:imgH})
+     fill(cw+gap,0,cw,imgH,'#e9eeea');drawImg(o.imgB,{x:cw+gap,y:0,w:cw,h:imgH})
+    }else if(o.mode==='fade'){
+     fill(0,0,W,imgH,'#eef2ee')
+     drawImg(o.imgA,{x:0,y:0,w:W,h:imgH})
+     const alpha=Math.max(0,Math.min(1,(+o.fade||0)/100))
+     ctx.save();ctx.globalAlpha=alpha;fill(0,0,W,imgH,'#eef2ee');ctx.restore()
+     drawImg(o.imgB,{x:0,y:0,w:W,h:imgH},{tx,ty,alpha})
+    }else{
+     fill(0,0,W,imgH,'#eef2ee')
+     drawImg(o.imgA,{x:0,y:0,w:W,h:imgH})
+     const split=Math.round(W*Math.max(0,Math.min(100,+o.pos||0))/100)
+     fill(split,0,W-split,imgH,'#eef2ee')
+     drawImg(o.imgB,{x:0,y:0,w:W,h:imgH},{tx,ty,clip:{x:split,y:0,w:W-split,h:imgH}})
+     const lw=Math.max(2,Math.round(2*S))
+     ctx.save();ctx.fillStyle='rgba(20,60,48,.45)';ctx.fillRect(split-lw/2-Math.max(1,Math.round(S/2)),0,lw+2*Math.max(1,Math.round(S/2)),imgH);ctx.fillStyle='#fff';ctx.fillRect(split-lw/2,0,lw,imgH);ctx.restore()
+    }
+    const fy=imgH
+    fill(0,fy,W,footH,'#fffefa')
+    ctx.fillStyle='#e3ece6';ctx.fillRect(0,fy,W,Math.max(1,Math.round(S)))
+    const pad=Math.round(W*0.025)
+    const fs=Math.max(16,Math.round(W*0.019))
+    const fitText=(t,maxW)=>{ctx.font=`600 ${fs}px "Microsoft YaHei","PingFang SC",sans-serif`;if(ctx.measureText(t).width<=maxW)return t;let lo=0,hi=t.length;while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(ctx.measureText(t.slice(0,mid)+'…').width<=maxW)lo=mid;else hi=mid-1}return lo?t.slice(0,lo)+'…':''}
+    const half=(W-pad*3)/2
+    ctx.textBaseline='top'
+    ctx.fillStyle='#163b32';ctx.font=`600 ${fs}px "Microsoft YaHei","PingFang SC",sans-serif`
+    ctx.textAlign='left';ctx.fillText(fitText(o.capA||'',half),pad,fy+Math.round(footH*0.16))
+    ctx.textAlign='right';ctx.fillText(fitText(o.capB||'',half),W-pad,fy+Math.round(footH*0.16))
+    ctx.textAlign='left'
+    ctx.font=`${Math.max(12,Math.round(fs*0.78))}px "Microsoft YaHei","PingFang SC",sans-serif`
+    ctx.fillStyle='#516a62'
+    const footMax=W-pad*2
+    const foot=o.foot||''
+    let ft=foot
+    if(ctx.measureText(ft).width>footMax){let lo=0,hi=ft.length;while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(ctx.measureText(ft.slice(0,mid)+'…').width<=footMax)lo=mid;else hi=mid-1}ft=lo?ft.slice(0,lo)+'…':''}
+    ctx.fillText(ft,pad,fy+Math.round(footH*0.58))
+    cv.toBlob(b=>b?resolve(b):reject(new Error('toBlob failed')),'image/jpeg',0.9)
+   }catch(e){reject(e)}
+  })
+ }
  function openPhotoCompare(entries,initialArea=''){
   const withPhoto=entries.map((r,i)=>({r,i})).filter(x=>x.r.photo).sort((a,b)=>a.r.date.localeCompare(b.r.date)||b.i-a.i).map(x=>x.r)
   if(withPhoto.length<2)return
@@ -218,6 +285,7 @@ const diary=(()=>{
   <label class="cmp-slider-label"><span id="cmpSliderText">分界线位置</span><input type="range" id="cmpSlider" min="0" max="100" value="50" aria-label="分界线位置或照片 B 不透明度"></label>
   <div class="cmp-nudge" id="cmpNudgeBar"><span class="cmp-nudge-label">B 图对齐微调</span><button type="button" data-nudge="-4,0" aria-label="照片 B 向左微调">←</button><button type="button" data-nudge="0,-4" aria-label="照片 B 向上微调">↑</button><button type="button" data-nudge="0,4" aria-label="照片 B 向下微调">↓</button><button type="button" data-nudge="4,0" aria-label="照片 B 向右微调">→</button><button type="button" class="cmp-nudge-reset" id="cmpNudgeReset">复位</button><output id="cmpOffsetLabel" aria-live="off">0, 0</output></div>
   <div class="cmp-captions"><span id="cmpCapL"></span><span id="cmpCapR"></span></div>
+  <div class="cmp-export-row"><button type="button" class="btn outline" id="cmpSaveImgBtn">保存对比图 .jpg</button><small>按当前模式与缩放/微调导出为未加密图片（不含网格参照线），可留存或给医生看。</small></div>
   <p class="cmp-tip">观察复色建议在相近光线、距离和角度下拍摄。叠图/融合模式下可直接左右拖动画面。</p>`
   const stage=dlg.querySelector('#cmpStage'),slider=dlg.querySelector('#cmpSlider'),baseImg=dlg.querySelector('.cmp-base'),topImg=dlg.querySelector('.cmp-top')
   const syncImgs=()=>{
@@ -282,6 +350,23 @@ const diary=(()=>{
   stage.onpointerdown=e=>{if(mode==='side')return;dragging=true;posFromEvent(e);try{stage.setPointerCapture(e.pointerId)}catch{}}
   stage.onpointermove=e=>{if(dragging&&mode!=='side')posFromEvent(e)}
   stage.onpointerup=stage.onpointercancel=()=>{dragging=false}
+  dlg.querySelector('#cmpSaveImgBtn').onclick=async()=>{
+   const list=pool(),A=list[left],B=list[right]
+   if(!A||!B||!baseImg.naturalWidth||!topImg.naturalWidth)return
+   if(!confirm('即将把当前对比效果保存为「未加密」的 .jpg 图片（不含网格参照线）。\n\n图片可能保存在共享下载目录、相册或云同步中，请确认只用于自己留存或给医生看。确定保存吗？')){
+    ui.toast('已取消保存，未生成图片',{type:'info',id:'cmp-img-cancel'})
+    return
+   }
+   const btn=dlg.querySelector('#cmpSaveImgBtn'),r=stage.getBoundingClientRect()
+   btn.disabled=true
+   try{
+    const blob=await drawCompareImage({width:r.width,height:r.height,mode,pos,fade,zoom,bx,by,imgA:baseImg,imgB:topImg,capA:`A：${A.date} · ${A.area}（${A.type}）`,capB:`B：${B.date} · ${B.area}（${B.type}）`,foot:`白与光 · 照片对比（仅供个人留存与就诊沟通参考，非诊断结论） · 导出于 ${ui.todayStr()}`})
+    const areaKey=(A.area===B.area?A.area:'两组照片').replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,20)||'对比照片'
+    download(`白与光-照片对比-${areaKey}-${ui.todayStr()}.jpg`,blob)
+    ui.toast('对比图已保存为 .jpg',{type:'success',description:'明文图片请妥善保管，勿发进群聊或共享相册',id:'cmp-img-export'})
+   }catch{ui.toast('保存对比图失败，请重试或直接截图',{type:'error',id:'cmp-img-error'})}
+   finally{btn.disabled=false}
+  }
   syncImgs();syncView()
   dlg.showModal()
  }

@@ -405,6 +405,17 @@ const diary=(()=>{
   const rows=rs.filter(r=>Number(r.cost)>0&&Number.isFinite(Number(r.cost))).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(r=>[r.date,r.type,r.area||'',Math.round(Number(r.cost)*100)/100,(r.note||'').trim()].map(cell).join(','))
   return ['日期,类型,部位,费用,备注',...rows].join('\n')
  }
+ function buildPrepText(prep,purpose){
+  const when=ui.todayStr(),isPrint=purpose==='print'
+  return [
+   `白与光 · 复诊备战摘要（${isPrint?'打印日期':'导出日期'}：${when}）`,
+   isPrint?'说明：本页为本人主动整理打印的未加密明文记录，不含照片。':'说明：本文件为本人主动导出的未加密明文记录，不含照片。',
+   '========================================',
+   prep,
+   '----------------------------------------',
+   '本摘要仅供个人复诊沟通参考，具体用药与光疗安排以医生处方和医嘱为准。'
+  ].join('\n')
+ }
  function show(message=''){
   const s=session,{box,entries}=s
   box.onsubmit=null
@@ -451,7 +462,7 @@ const diary=(()=>{
   if($('#comparePhotos'))$('#comparePhotos').onclick=()=>openPhotoCompare(entries)
   if($('#openPrepCard'))$('#openPrepCard').onclick=()=>{
    const slot=$('#visitPrepSlot');if(!slot||s!==session||s.busy)return
-   if(slot.innerHTML){slot.innerHTML='';return}
+   if(slot.innerHTML){slot.innerHTML='';prepText='';return}
    const nextDate=upcoming||''
    const reviews=entries.filter(r=>r.type==='复诊').slice().sort((a,b)=>b.date.localeCompare(a.date))
    const lastReview=reviews[0]||null
@@ -470,17 +481,36 @@ const diary=(()=>{
    const pts=recent.filter(r=>(r.note||'').trim()).slice(0,5)
    if(pts.length)lines.push('近期记录要点：\n'+pts.map(r=>`- ${r.date}${r.area?' '+r.area:''}：${r.note.trim().replace(/\s+/g,' ').slice(0,70)}`).join('\n')+(recent.length>5?`\n（共 ${recent.length} 条新增记录，此处列出最近 5 条要点）`:''))
    const text=`【复诊备战摘要】\n${lines.join('\n')}`.slice(0,1600)
-   slot.innerHTML=`<div class="prep-card" id="visitPrepCard"><div class="between"><strong>本次复诊备战摘要</strong><button type="button" class="more" id="closePrepCard">收起</button></div><div class="prep-preview" id="prepPreview"></div><div class="actions" style="margin:10px 0 0"><button type="button" class="btn" id="usePrepForVisitBtn">带入就诊清单</button><button type="button" class="btn outline" id="copyPrepBtn">复制摘要</button></div><p class="archive-hint-note">带入后日记会自动锁定；摘要明文暂存在当前标签页的就诊清单里，可继续勾选问题或修改。</p></div>`
+   prepText=text
+   slot.innerHTML=`<div class="prep-card" id="visitPrepCard"><div class="between"><strong>本次复诊备战摘要</strong><button type="button" class="more" id="closePrepCard">收起</button></div><div class="prep-preview" id="prepPreview"></div><div class="actions prep-actions" style="margin:10px 0 0"><button type="button" class="btn" id="usePrepForVisitBtn">带入就诊清单</button><button type="button" class="btn outline" id="copyPrepBtn">复制摘要</button><button type="button" class="btn outline" id="printPrepBtn">打印 / 存为 PDF</button><button type="button" class="btn outline" id="exportPrepTxtBtn">导出 .txt</button></div><p class="archive-hint-note">带入后日记会自动锁定；摘要明文暂存在当前标签页的就诊清单里，可继续勾选问题或修改。</p></div>`
    slot.querySelector('#prepPreview').textContent=text
-   slot.querySelector('#closePrepCard').onclick=()=>{slot.innerHTML=''}
+   slot.querySelector('#closePrepCard').onclick=()=>{slot.innerHTML='';prepText=''}
    slot.querySelector('#copyPrepBtn').onclick=async()=>{const ok=await ui.copyText(text);ui.toast(ok?'备战摘要已复制':'复制失败，请直接全选文字复制',{type:ok?'success':'error',id:'prep-copy'})}
+   slot.querySelector('#printPrepBtn').onclick=()=>{
+    if(s!==session||s.busy)return
+    prepPrint=true
+    try{
+     const paper=document.querySelector('pre#paper')
+     if(paper)paper.textContent=buildPrepText(text,'print')
+     window.print()
+    }finally{prepPrint=false}
+   }
+   slot.querySelector('#exportPrepTxtBtn').onclick=()=>{
+    if(s!==session||s.busy)return
+    if(!confirm(`即将导出这份复诊备战摘要（约 ${text.length} 字）为「未加密」的 .txt 明文文件（不含照片）。\n\n文件可能保存在共享下载目录或浏览器下载记录中。确定导出吗？`)){
+     ui.toast('已取消导出，未生成任何文件',{type:'info',id:'prep-txt-cancel'})
+     return
+    }
+    download(`白与光-复诊备战单-${todayStr}.txt`,'\ufeff'+buildPrepText(text,'txt'))
+    ui.toast('复诊备战单已导出为 .txt',{type:'success',description:'明文文件请妥善保管，勿发进群聊或共享相册',id:'prep-txt-export'})
+   }
    slot.querySelector('#usePrepForVisitBtn').onclick=()=>{
     if(s!==session||s.busy)return
     if(!confirm('将把这份复诊备战摘要放入就诊清单的补充记录（明文暂存于当前标签页），并自动锁定日记。确定继续吗？'))return
     bringDiaryToVisit(text,nextDate)
    }
   }
-  let filterType='全部',filterQ='',filterRange='all',viewMode='timeline'
+  let filterType='全部',filterQ='',filterRange='all',viewMode='timeline',prepPrint=false,prepText=''
   const reviewDates=entries.filter(r=>r.type==='复诊'&&ui.isValidYmd(r.date)).map(r=>r.date).sort()
   const lastReviewDate=reviewDates.length?reviewDates[reviewDates.length-1]:''
   const rangeCutoff=()=>{
@@ -564,6 +594,7 @@ const diary=(()=>{
    let paper=document.querySelector('pre#paper')
    if(!paper){paper=document.createElement('pre');paper.id='paper';paper.dataset.diaryPaper='1';$('#main').appendChild(paper)}
    window.__diaryPaperText=()=>{
+    if(prepPrint&&prepText)return buildPrepText(prepText,'print')
     if(viewMode==='cost'){
      const rows=costEntries().map(({r})=>r)
      return rows.length?buildCostText(rows,'print',entries.length):`白与光 · 私人治疗费用明细（打印日期：${todayStr}）\n\n还没有填写费用的记录。`

@@ -32,6 +32,8 @@ let note='', pair=[0,3], customQuestions=[], qOrder=[]
 const emptyBrief=()=>({since:'',area:'',trend:'',treat:''})
 let brief=emptyBrief()
 let visitNext={date:'',label:''}
+let advice=''
+let consultMode=false
 const answers={}
 const briefTrends=['稳定，没明显变化','缓慢变大或变白','明显扩散','说不清楚']
 const briefLimits={since:40,area:60,trend:20,treat:100}
@@ -45,6 +47,7 @@ function loadVisitDraft(){
   const d=JSON.parse(raw)
   if(Array.isArray(d.selected))d.selected.forEach(i=>{if(Number.isInteger(i)&&i>=0&&i<questions.length)selected.add(i)})
   if(typeof d.note==='string')note=d.note.slice(0,2000)
+  if(typeof d.advice==='string')advice=d.advice.slice(0,1000)
   if(Array.isArray(d.custom))customQuestions=d.custom.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,160)).slice(0,20)
   if(Array.isArray(d.order))qOrder=[...new Set(d.order.filter(i=>Number.isInteger(i)&&selected.has(i)))]
   if(d.brief&&typeof d.brief==='object')for(const k of Object.keys(briefLimits))if(typeof d.brief[k]==='string')brief[k]=d.brief[k].slice(0,briefLimits[k])
@@ -60,7 +63,7 @@ function loadVisitDraft(){
  }catch{}
 }
 function saveVisitDraft(){
- try{sessionStorage.setItem(VISIT_KEY,JSON.stringify({selected:[...selected],note,custom:customQuestions,order:qOrder,brief,answers,vnext:visitNext}))}catch{}
+ try{sessionStorage.setItem(VISIT_KEY,JSON.stringify({selected:[...selected],note,advice,custom:customQuestions,order:qOrder,brief,answers,vnext:visitNext}))}catch{}
 }
 loadVisitDraft()
 function orderedIds(){
@@ -148,6 +151,33 @@ function syncVisitUi(){
  if($('#priorityBox'))$('#priorityBox').innerHTML=priorityHtml()
  if($('#treatQSummary'))$('#treatQSummary').textContent=`具体治疗方案问题（已选 ${[...selected].filter(n=>n>=prompts.length).length} / ${options.length}）`
  document.querySelectorAll('input[data-id]').forEach(el=>{el.checked=selected.has(+el.dataset.id)})
+ syncConsultMeter()
+}
+function consultStats(){
+ const keys=[...orderedIds().map(String),...customQuestions.map((_,k)=>'c'+k)]
+ return {done:keys.filter(k=>(answers[k]||'').trim()).length,total:keys.length}
+}
+function syncConsultMeter(){
+ const card=$('#briefCard');if(card)card.classList.toggle('brief-empty',!briefHasContent())
+ if(!consultMode)return
+ const {done,total}=consultStats()
+ if($('#consultDone'))$('#consultDone').textContent=done
+ if($('#consultTotal'))$('#consultTotal').textContent=total
+ if($('#consultMeterFill'))$('#consultMeterFill').style.width=(total?Math.round(done*100/total):0)+'%'
+}
+function consultBarHtml(){
+ const {done,total}=consultStats()
+ const pct=total?Math.round(done*100/total):0
+ return `<div class="consult-bar" id="consultBar" role="region" aria-label="诊中速记工具栏"><div class="consult-bar-top"><div><strong>诊中速记模式</strong><span class="consult-count">已记答复 <b id="consultDone">${done}</b> / <b id="consultTotal">${total}</b> 题</span></div><button type="button" class="btn outline" id="consultExit">退出速记</button></div><div class="consult-meter" aria-hidden="true"><i id="consultMeterFill" style="width:${pct}%"></i></div><div class="consult-bar-actions"><button type="button" class="btn outline" id="consultNextBlank">跳到下一题未答</button><span class="consult-tip">已隐藏勾选框和排序按钮；在答复框按 Enter 跳到下一题，全部答完会跳到「医嘱速记」。</span></div></div>`
+}
+function focusBlankAnswer(){
+ const inputs=[...document.querySelectorAll('#priorityBox [data-answer-for]')]
+ const target=inputs.find(el=>!(el.value||'').trim())
+ if(target){target.scrollIntoView({block:'center',behavior:'instant'});target.focus({preventScroll:true});return true}
+ const adv=$('#visitAdvice')
+ if(adv){adv.scrollIntoView({block:'center',behavior:'instant'});adv.focus({preventScroll:true})}
+ ui.toast('所有问题都已记下答复，可补充下方医嘱速记',{type:'success',id:'consult-all-done',duration:2400})
+ return false
 }
 function briefHasContent(){return !!(brief.since.trim()||brief.area.trim()||brief.trend.trim()||brief.treat.trim())}
 function briefSentence(){
@@ -159,13 +189,14 @@ function briefSentence(){
 }
 function syncBriefUi(){
  if($('#briefPreview'))$('#briefPreview').textContent=briefHasContent()?briefSentence():'填上面任意几项后，这里会实时拼成一句给医生看的病情概述，放在清单最开头。'
+ const bc=$('#briefCard');if(bc)bc.classList.toggle('brief-empty',!briefHasContent())
  document.querySelectorAll('#briefTrend [data-trend]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.trend===brief.trend&&brief.trend!=='')))
 }
 function visit(){
  const total=selected.size+customQuestions.length
  const optSel=[...selected].filter(n=>n>=prompts.length).length
- return pagehead('visit','先花 30 秒写一句病情速览，再把最想问的问题按重要程度排好。内容仅在当前标签页会话内暂存，关闭前请复制或导出。')+`<section class="narrow block">
- <div class="brief-card" id="briefCard"><div class="between"><h2>30 秒病情速览</h2><small class="badge badge-recruiting">选填 · 给医生看的开场白</small></div>
+ return pagehead('visit','先花 30 秒写一句病情速览，再把最想问的问题按重要程度排好。内容仅在当前标签页会话内暂存，关闭前请复制或导出。')+`<section class="narrow block visit-root${consultMode?' consult-mode':''}" id="visitRoot">
+ <div class="brief-card${briefHasContent()?'':' brief-empty'}" id="briefCard"><div class="between"><h2>30 秒病情速览</h2><small class="badge badge-recruiting">选填 · 给医生看的开场白</small></div>
  <p class="picker-note">门诊时间通常只有几分钟。医生最先想知道「多久了、在哪、最近长得快不快、用过什么」，填下面几空会自动生成一句话放在清单最前面。</p>
  <div class="brief-grid">
   <label>大概什么时候发现的<input type="text" id="briefSince" maxlength="40" autocomplete="off" placeholder="例如：2025 年春天 / 3 个月前" value="${esc(brief.since)}"></label>
@@ -175,14 +206,16 @@ function visit(){
  <label class="brief-treat-label">正在用或以前用过的治疗 / 药物<input type="text" id="briefTreat" maxlength="100" autocomplete="off" placeholder="例如：正在照 308，外涂他克莫司；去年口服过激素（没用过就写暂未治疗）" value="${esc(brief.treat)}"></label>
  <p class="brief-preview" id="briefPreview">${briefHasContent()?esc(briefSentence()):'填上面任意几项后，这里会实时拼成一句给医生看的病情概述，放在清单最开头。'}</p>
  </div>
- <div class="between visit-q-head"><h2>我的提问顺序</h2><div class="actions" style="margin:0;gap:8px"><button type="button" class="toggle-all" id="pickStarter">勾选初诊常问</button><strong id="count" aria-live="polite">已选 ${total} 条</strong></div></div>
+ ${consultMode?consultBarHtml():''}
+ <div class="between visit-q-head"><h2>${consultMode?'按顺序逐题速记':'我的提问顺序'}</h2><div class="actions" style="margin:0;gap:8px"><button type="button" class="toggle-all" id="consultToggle" aria-pressed="${consultMode}">${consultMode?'返回编辑':'进入诊中速记'}</button><button type="button" class="toggle-all" id="pickStarter">勾选初诊常问</button><strong id="count" aria-live="polite">已选 ${total} 条</strong></div></div>
  <div class="pq-box" id="priorityBox">${priorityHtml()}</div>
- <h3 class="sub">常见就诊问题（勾选加入）</h3>
- ${prompts.map((_,i)=>qbox(i)).join('')}
- <details class="treat-q-picker" id="treatQPicker" ${optSel?'open':''}><summary id="treatQSummary">具体治疗方案问题（已选 ${optSel} / ${options.length}）</summary><p class="picker-note">也可以去<a href="#treatment">治疗对比页</a>边比较边勾选。取消勾选后问题会从这里移除。</p>${options.map((_,i)=>qbox(i+prompts.length)).join('')}</details>
- <h3 class="sub">自己想额外问医生的问题</h3>
- <div class="custom-q-form"><input type="text" id="customQInput" maxlength="160" autocomplete="off" placeholder="例如：近期备孕/哺乳需要注意什么？"><button type="button" class="btn outline" id="addCustomQ">＋ 添加到清单</button></div>
- <h3 class="sub"><label for="note">补充记录</label></h3><p class="picker-note">已解锁日记？可以在<a href="#diary">私人日记</a>里把近期记录整理成摘要带入这里。</p><textarea id="note" maxlength="2000" autocomplete="off" placeholder="例如首次发现的时间、近期变化、用过的药和自己的顾虑。不必填写姓名和联系方式。"></textarea>
+ <h3 class="sub visit-hide-consult">常见就诊问题（勾选加入）</h3>
+ ${prompts.map((_,i)=>qbox(i).replace('class="q"','class="q visit-hide-consult"')).join('')}
+ <div class="visit-hide-consult"><details class="treat-q-picker" id="treatQPicker" ${optSel?'open':''}><summary id="treatQSummary">具体治疗方案问题（已选 ${optSel} / ${options.length}）</summary><p class="picker-note">也可以去<a href="#treatment">治疗对比页</a>边比较边勾选。取消勾选后问题会从这里移除。</p>${options.map((_,i)=>qbox(i+prompts.length)).join('')}</details></div>
+ <h3 class="sub visit-hide-consult">自己想额外问医生的问题</h3>
+ <div class="custom-q-form visit-hide-consult"><input type="text" id="customQInput" maxlength="160" autocomplete="off" placeholder="例如：近期备孕/哺乳需要注意什么？"><button type="button" class="btn outline" id="addCustomQ">＋ 添加到清单</button></div>
+ <h3 class="sub visit-hide-consult"><label for="note">补充记录</label></h3><p class="picker-note visit-hide-consult">已解锁日记？可以在<a href="#diary">私人日记</a>里把近期记录整理成摘要带入这里。</p><textarea id="note" class="visit-hide-consult" maxlength="2000" autocomplete="off" placeholder="例如首次发现的时间、近期变化、用过的药和自己的顾虑。不必填写姓名和联系方式。"></textarea>
+ <div class="advice-block" id="adviceBlock"><h3 class="sub"><label for="visitAdvice">医嘱速记（按医生说的原话记）</label></h3><p class="picker-note">把医生交代的用药安排、复查项目和注意事项记在这里，导出、打印和归档时会写进「医生建议」栏。只作记录，具体用法以处方和医生交代为准。</p><textarea id="visitAdvice" maxlength="1000" autocomplete="off" placeholder="例如：医生交代……（记关键词即可，不必逐字）"></textarea></div>
  <p>导出文件为明文，请妥善保管。共用设备上请留意下载记录。</p>
  <div class="actions"><button class="btn" id="copyList">一键复制清单</button><button class="btn outline" id="save">导出清单 .txt</button><button id="print" class="btn outline">打印清单</button><button id="reset">清空</button></div><p id="status" role="status"></p>
  <div class="next-card" id="visitNextCard"><div class="between"><h3>复诊日历提醒与小结归档</h3><small class="badge badge-recruiting">本地运行</small></div>
@@ -193,7 +226,7 @@ function visit(){
  ${cite('mayo')}</section><pre id="paper"></pre>`
 }
 function output(){
- if(!selected.size&&!customQuestions.length&&!note.trim()&&!briefHasContent()){$('#status').textContent="请先勾选问题、添加自定义问题、填写病情速览或补充记录。";return ''}
+ if(!selected.size&&!customQuestions.length&&!note.trim()&&!advice.trim()&&!briefHasContent()){$('#status').textContent="请先勾选问题、添加自定义问题、填写病情速览或补充记录。";return ''}
  const today=ui.todayStr()
  const allQ=[...orderedIds().map(i=>questions[i]),...customQuestions]
  const lines=[
@@ -210,8 +243,7 @@ function output(){
  lines.push(
   note.trim()?'【补充记录】\n'+note.trim()+'\n':'',
   '【医生建议与复诊时间】',
-  '________________________________________',
-  '________________________________________',
+  ...(advice.trim()?advice.trim().split(/\r?\n/).map(l=>l.trim()).filter(Boolean):['________________________________________','________________________________________']),
   '下次复诊日期：'+(visitNext.date||'__________________________')
  )
  return lines.join('\n')
@@ -228,6 +260,7 @@ function bringDiaryToVisit(text,nextDate){
 function buildVisitArchive(){
  const parts=[]
  if(briefHasContent())parts.push('病情速览：'+briefSentence())
+ if(advice.trim())parts.push('医嘱速记：'+advice.trim().replace(/\s+/g,' '))
  const qa=[...orderedIds().map(id=>({q:questions[id],a:(answers[String(id)]||'').replace(/\s+/g,' ').trim()})),...customQuestions.map((q,k)=>({q,a:(answers['c'+k]||'').replace(/\s+/g,' ').trim()}))]
  if(qa.length)parts.push('就诊问答：\n'+qa.map((it,n)=>`${n+1}. ${it.q}\n   医生答复：${it.a||'（未记录）'}`).join('\n'))
  if(note.trim())parts.push('补充记录：'+note.trim())
@@ -272,7 +305,9 @@ function render(){
  if(Object.hasOwn(init,k))init[k](/^(?:(?:site)?NCT\d{8}|\d+)$/.test(id)?id:undefined)
  if(k==='home')ui.bindCarousel($('.carousel'))
  if(k==='treatment')fields()
- if(k==='visit')$('#note').value=note
+ if(k==='visit'){$('#note').value=note;$('#visitAdvice').value=advice}
+ else consultMode=false
+ document.body.classList.toggle('consult-mode-active',k==='visit'&&consultMode)
  for(const a of document.querySelectorAll('nav a'))a.setAttribute('aria-current',a.hash==='#'+k?'page':'false')
  document.title=pages[k]+' · 白与光｜白癜风公益指南'
  counter()
@@ -458,13 +493,22 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('input',e=>{
  if(e.target.id==='note'){note=e.target.value;saveVisitDraft()}
- if(e.target.matches('[data-answer-for]')){const k=e.target.dataset.answerFor;answers[k]=e.target.value.slice(0,200);saveVisitDraft();const tag=e.target.parentElement?.querySelector('.pq-ans-tag');if(tag)tag.classList.toggle('has-val',!!answers[k].trim())}
+ if(e.target.id==='visitAdvice'){advice=e.target.value.slice(0,1000);saveVisitDraft()}
+ if(e.target.matches('[data-answer-for]')){const k=e.target.dataset.answerFor;answers[k]=e.target.value.slice(0,200);saveVisitDraft();const tag=e.target.parentElement?.querySelector('.pq-ans-tag');if(tag)tag.classList.toggle('has-val',!!answers[k].trim());syncConsultMeter()}
  if(e.target.id==='visitNextLabel'){visitNext.label=e.target.value.slice(0,40);saveVisitDraft()}
  const map={briefSince:'since',briefArea:'area',briefTreat:'treat'}
  if(map[e.target.id]){brief[map[e.target.id]]=e.target.value.slice(0,briefLimits[map[e.target.id]]);saveVisitDraft();syncBriefUi()}
 })
 document.addEventListener('keydown',e=>{
  if(e.key==='Enter'&&e.target.id==='customQInput'){e.preventDefault();$('#addCustomQ')?.click()}
+ if(e.key==='Enter'&&!e.shiftKey&&e.target.matches&&e.target.matches('[data-answer-for]')){
+  e.preventDefault()
+  const inputs=[...document.querySelectorAll('#priorityBox [data-answer-for]')]
+  const idx=inputs.indexOf(e.target)
+  const next=inputs[idx+1]
+  if(next){next.focus({preventScroll:false})}
+  else{$('#visitAdvice')?.focus({preventScroll:false})}
+ }
 })
 document.addEventListener('click',e=>{
  const btn=e.target.closest('button'),a=e.target.closest('a')
@@ -529,6 +573,12 @@ document.addEventListener('click',e=>{
   saveVisitDraft();syncVisitUi()
   $(`[data-cmove="${to}"][data-step="${step}"]`)?.focus({preventScroll:true})
  }
+ if(btn.id==='consultToggle'||btn.id==='consultExit'){
+  consultMode=btn.id==='consultExit'?false:!consultMode
+  render()
+  if(consultMode)setTimeout(()=>{const inp=[...document.querySelectorAll('#priorityBox [data-answer-for]')].find(el=>!(el.value||'').trim())||document.querySelector('#priorityBox [data-answer-for]');if(inp)inp.focus({preventScroll:true})},50)
+ }
+ if(btn.id==='consultNextBlank'){focusBlankAnswer()}
  if(btn.id==='visitNextIcs'){
   const d=($('#visitNextDate')?.value||visitNext.date).trim()
   if(!ui.isValidYmd(d)){if($('#status'))$('#status').textContent='请先选择有效的下次复诊日期，再下载日历提醒。';ui.toast('请先选择复诊日期',{type:'info'});$('#visitNextDate')?.focus();return}
@@ -566,12 +616,12 @@ document.addEventListener('click',e=>{
  if(btn.id==='archiveVisitBtn'){
   const arch=buildVisitArchive()
   if(!arch){if($('#status'))$('#status').textContent='请先填写病情速览、勾选问题或补充记录后再归档。';ui.toast('还没有可归档的内容',{type:'info',id:'visit-archive'});return}
-  if(!confirm('将把本次病情速览、医生答复、补充记录'+(arch.next?`和复诊日期 ${arch.next}`:'')+'整理为一条「复诊」文字记录。\n\n接下来跳转到私人日记，需你解锁并再次确认后才会加密写入本机（不含照片）。现在继续吗？'))return
+  if(!confirm('将把本次病情速览、医嘱与问答记录、补充记录'+(arch.next?`和复诊日期 ${arch.next}`:'')+'整理为一条「复诊」文字记录。\n\n接下来跳转到私人日记，需你解锁并再次确认后才会加密写入本机（不含照片）。现在继续吗？'))return
   try{sessionStorage.setItem(ARCHIVE_KEY,JSON.stringify(arch))}catch{}
   if(location.hash==='#diary')diary.init()
   else location.hash='diary'
  }
- if(btn.id==='reset'&&confirm('清空病情速览、已选问题、自定义问题和补充记录？')){selected.clear();note='';customQuestions=[];qOrder=[];brief=emptyBrief();for(const k of Object.keys(answers))delete answers[k];visitNext={date:'',label:''};try{sessionStorage.removeItem(VISIT_KEY);sessionStorage.removeItem(ARCHIVE_KEY)}catch{};render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
+ if(btn.id==='reset'&&confirm('清空病情速览、已选问题、自定义问题、医嘱和补充记录？')){selected.clear();note='';advice='';consultMode=false;customQuestions=[];qOrder=[];brief=emptyBrief();for(const k of Object.keys(answers))delete answers[k];visitNext={date:'',label:''};try{sessionStorage.removeItem(VISIT_KEY);sessionStorage.removeItem(ARCHIVE_KEY)}catch{};render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
  if(btn.id==='print'&&output()){$('#paper').textContent=output();window.print()}
  if(btn.id==='save'&&output()){
   const link=document.createElement('a')

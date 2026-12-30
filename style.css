@@ -666,3 +666,53 @@ button:disabled{opacity:.6;cursor:default}
   .cmp-nudge{gap:6px}
 }
 
+/* v9: Consultation focus mode & doctor advice note */
+.advice-block textarea{min-height:110px;font-size:15px;line-height:1.65}
+.consult-bar{background:#eef6f1;border:1px solid #bcd8c8;border-radius:14px;padding:14px 16px;margin:14px 0 16px}
+.consult-bar-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.consult-bar-top strong{font-size:16px;color:var(--green-dark);margin-right:12px}
+.consult-count{font-size:14px;font-weight:600;color:var(--ink)}
+.consult-count b{font-variant-numeric:tabular-nums;color:var(--green-dark);font-size:16px}
+#consultExit{min-height:40px;padding:6px 14px;font-size:13.5px}
+.consult-meter{height:6px;background:#d8e9de;border-radius:999px;overflow:hidden;margin:10px 0}
+.consult-meter i{display:block;height:100%;background:var(--green);border-radius:999px;transition:width .2s ease}
+.consult-bar-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.consult-bar-actions .btn{min-height:44px;padding:8px 16px;font-size:14px}
+.consult-tip{font-size:12.5px;color:var(--muted);flex:1;min-width:200px;line-height:1.55}
+.visit-hide-consult{}
+.consult-mode .visit-hide-consult,
+.consult-mode .pq-ops,
+.consult-mode .pq-del,
+.consult-mode .pq-hint,
+.consult-mode #pickStarter{display:none!important}
+.consult-mode #briefCard{padding:12px 16px;margin-bottom:12px}
+.consult-mode #briefCard .picker-note,
+.consult-mode #briefCard .brief-grid,
+.consult-mode #briefCard .brief-trend-row,
+.consult-mode #briefCard .brief-treat-label{display:none}
+.consult-mode #briefCard h2{font-size:15px;margin:0}
+.consult-mode #briefCard .brief-preview{margin:8px 0 0;font-size:15px;line-height:1.6}
+.consult-mode #briefCard.brief-empty{display:none}
+.consult-mode #briefCard .badge{display:none}
+.consult-mode #consultToggle{display:none!important}
+.consult-mode .pq-entry{padding:14px 16px;border-radius:14px;transition:border-color .15s,box-shadow .15s}
+.consult-mode .pq-entry:focus-within{border-color:var(--green);box-shadow:0 0 0 3px rgba(31,106,86,.12)}
+.consult-mode .pq-text{font-size:16.5px;font-weight:600;line-height:1.6}
+.consult-mode .pq-ans-line{flex-direction:column;align-items:stretch;gap:6px;margin-top:10px;padding-left:36px}
+.consult-mode .pq-ans-tag{font-size:12.5px}
+.consult-mode .pq-ans-input{min-height:48px;font-size:16px;padding:10px 14px;border-radius:11px}
+.consult-mode .advice-block{margin-top:18px;padding:14px 16px;background:#f7faf8;border:1px solid #cfe3d7;border-radius:14px}
+.consult-mode .advice-block h3.sub{margin-top:0}
+.consult-mode #visitAdvice{min-height:140px;font-size:16px;line-height:1.65;background:#fff}
+.consult-mode-active .pagehead{padding:20px 0 22px}
+.consult-mode-active .pagehead p{display:none}
+@media(max-width:740px){
+  .consult-bar{padding:12px}
+  .consult-tip{display:none}
+  .consult-mode .pq-entry{padding:12px}
+  .consult-mode .pq-text{font-size:16px}
+  .consult-mode .pq-ans-line{padding-left:0}
+  .consult-mode .pq-ans-input{font-size:16px;min-height:48px}
+  .consult-mode #visitAdvice{font-size:16px}
+}
+

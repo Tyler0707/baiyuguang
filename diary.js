@@ -315,6 +315,24 @@ const diary=(()=>{
    }
   }catch{return null}
  }
+ function reviewAdviceDigest(note){
+  const raw=String(note||'').replace(/\u0000/g,'').trim()
+  if(!raw)return '（上次未写医嘱文字）'
+  const flat=s=>String(s||'').replace(/\s+/g,' ').trim()
+  const clip=(s,n)=>{const t=flat(s);return t.length>n?t.slice(0,n)+'…':t}
+  const m=raw.match(/(?:^|\n\n)医嘱速记：([\s\S]*?)(?=\n\n(?:病情速览|就诊问答|补充记录|下次复诊日期)：|$)/)
+  if(m&&flat(m[1]))return clip(m[1],220)
+  if(raw.includes('【就诊小结归档】')||raw.includes('就诊问答：')){
+   const answersFound=[...raw.matchAll(/医生答复：([^\n]+)/g)].map(x=>flat(x[1])).filter(a=>a&&a!=='（未记录）')
+   if(answersFound.length){
+    const picked=answersFound.slice(0,3).map(a=>clip(a,32)).join('；')
+    return `摘自上次就诊问答（${answersFound.length} 题有答复）：${picked}`+(answersFound.length>3?'；…':'' )+(answersFound.length>3||answersFound.some(a=>a.length>32)?'（完整见该条日记）':'')
+   }
+   return '上次为就诊小结归档，未填写医生答复（完整速览与记录见该条日记）'
+  }
+  const f=flat(raw)
+  return f.length>180?f.slice(0,180)+'…（完整见该条日记）':f
+ }
  function show(message=''){
   const s=session,{box,entries}=s
   box.onsubmit=null
@@ -366,13 +384,15 @@ const diary=(()=>{
    const cost=Math.round(recent.reduce((n,r)=>n+(Number(r.cost)>0?Number(r.cost):0),0)*100)/100
    const lines=[nextDate?`下次复诊：${nextDate}`:'下次复诊：待与医生确认（可在日记记录里填写「下次复诊」日期）',`整理日期：${todayStr}`]
    if(lastReview){
-    lines.push(`上次医嘱参考（${lastReview.date} · ${lastReview.area||'复诊'}）：${(lastReview.note||'').trim()||'（上次未写医嘱文字）'}`)
+    const sinceDays=Math.round((new Date(todayStr+'T00:00:00')-new Date(lastReview.date+'T00:00:00'))/86400000)
+    const ago=sinceDays>=0?(sinceDays===0?'今天':'距今 '+sinceDays+' 天'):''
+    lines.push(`上次医嘱参考（${lastReview.date}${ago?' · '+ago:''} · ${lastReview.area||'复诊'}）：${reviewAdviceDigest(lastReview.note)}`)
     lines.push(`自上次复诊（${lastReview.date}）以来：新增 ${recent.length} 条记录`+(areas.length?`（部位：${areas.join('、')}）`:'')+(cost>0?`，新花费 ¥${cost}`:'')+(recent.length?'':'，可补充近期变化或直接口述'))
    }else{
     lines.push('日记里还没有「复诊」类型记录。本次看诊后可在「类型」里选「复诊」记下医嘱，下次这里会自动对照。')
    }
    const pts=recent.filter(r=>(r.note||'').trim()).slice(0,5)
-   if(pts.length)lines.push('近期记录要点：\n'+pts.map(r=>`- ${r.date}${r.area?' '+r.area:''}：${r.note.trim().replace(/\s+/g,' ').slice(0,70)}`).join('\n'))
+   if(pts.length)lines.push('近期记录要点：\n'+pts.map(r=>`- ${r.date}${r.area?' '+r.area:''}：${r.note.trim().replace(/\s+/g,' ').slice(0,70)}`).join('\n')+(recent.length>5?`\n（共 ${recent.length} 条新增记录，此处列出最近 5 条要点）`:''))
    const text=`【复诊备战摘要】\n${lines.join('\n')}`.slice(0,1600)
    slot.innerHTML=`<div class="prep-card" id="visitPrepCard"><div class="between"><strong>本次复诊备战摘要</strong><button type="button" class="more" id="closePrepCard">收起</button></div><div class="prep-preview" id="prepPreview"></div><div class="actions" style="margin:10px 0 0"><button type="button" class="btn" id="usePrepForVisitBtn">带入就诊清单</button><button type="button" class="btn outline" id="copyPrepBtn">复制摘要</button></div><p class="archive-hint-note">带入后日记会自动锁定；摘要明文暂存在当前标签页的就诊清单里，可继续勾选问题或修改。</p></div>`
    slot.querySelector('#prepPreview').textContent=text

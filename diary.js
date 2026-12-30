@@ -67,9 +67,11 @@ const diary=(()=>{
  }
  function stop(){
   clearTimeout(timer)
+  window.__diaryPaperText=null
   for(const id of ['photoLightbox','photoCompare']){const d=$('#'+id);if(d){if(d.open)d.close();d.replaceChildren()}}
   if(session){session.key=null;session.entries=null;session=null}
   $('#journal')?.replaceChildren()
+  const paper=document.querySelector('pre#paper');if(paper&&paper.dataset.diaryPaper)paper.remove()
  }
  function active(){
   if(!session)return
@@ -339,6 +341,29 @@ const diary=(()=>{
   const p=n=>String(n).padStart(2,'0')
   return `${dt.getFullYear()}-${p(dt.getMonth()+1)}-${p(dt.getDate())}`
  }
+ function buildTimelineText(list,purpose,summary){
+  const when=ui.todayStr(),isPrint=purpose==='print'
+  const costSum=list.reduce((n,{r})=>n+(Number(r.cost)>0?Number(r.cost):0),0)
+  const lines=[
+   `白与光 · 私人治疗时间线（${isPrint?'打印日期':'导出日期'}：${when}）`,
+   isPrint?'说明：本页为本人主动整理打印的未加密明文记录，不含照片；带图记录已标注「（附照片，存在本机日记内）」。':'说明：本文件为本人主动导出的未加密明文记录，不含照片；带图记录已标注「（附照片）」。',
+   `范围：${summary}`,
+   `共 ${list.length} 条记录`+(costSum>0?`，本页费用合计 ¥${(Math.round(costSum*100)/100)}`:''),
+   '========================================'
+  ]
+  list.forEach(({r},i)=>{
+   lines.push(`${i+1}. ${r.date}｜${r.type}｜${r.area||'未填部位'}`)
+   if((r.note||'').trim())lines.push('   '+r.note.trim().split(/\r?\n/).map(l=>l.trim()).filter(Boolean).join('\n   '))
+   const meta=[]
+   if(r.cost!==''&&r.cost!==undefined&&r.cost!==null&&!(isNaN(Number(r.cost)))&&Number(r.cost)!==0)meta.push(`费用 ¥${r.cost}`)
+   if(r.next)meta.push(`下次复诊 ${r.next}`)
+   if(r.photo)meta.push('（附照片，存在本机日记内）')
+   if(meta.length)lines.push('   '+meta.join('　'))
+   lines.push('')
+  })
+  lines.push('----------------------------------------','本记录仅供个人就诊沟通参考，具体用药与光疗安排以医生处方和医嘱为准。')
+  return lines.join('\n')
+ }
  function show(message=''){
   const s=session,{box,entries}=s
   box.onsubmit=null
@@ -360,7 +385,7 @@ const diary=(()=>{
   ${entries.length?`<div class="chips diary-view-chips" id="diaryViewChips" style="margin:14px 0 8px"><button type="button" data-dview="timeline" aria-pressed="true">时间线</button><button type="button" data-dview="area" aria-pressed="false">按部位汇总</button></div>`:''}
   ${entries.length?`<div class="chips" id="diaryChips" style="margin:4px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
   ${entries.length?`<div class="diary-filter-bar" id="diaryFilterBar"><label class="df-search"><span>搜索部位或内容</span><input type="search" id="diarySearchInput" maxlength="60" autocomplete="off" placeholder="例如：光疗、发红、左手…"></label><label class="df-range"><span>时间范围</span><select id="diaryRangeSelect"><option value="all">全部时间</option><option value="sinceReview">上次复诊之后</option><option value="30">近 30 天</option><option value="90">近 90 天</option><option value="180">近 180 天</option></select></label></div>
-  <div class="diary-filter-foot" id="diaryFilterFoot"><span id="diaryFilterCount" role="status">共 ${entries.length} 条记录</span><div class="diary-filter-actions"><button type="button" class="more" id="clearDiaryFilters" hidden>清除筛选</button><button type="button" class="btn outline df-export-btn" id="exportPlainTxt">导出当前显示记录 .txt</button></div></div>
+  <div class="diary-filter-foot" id="diaryFilterFoot"><span id="diaryFilterCount" role="status">共 ${entries.length} 条记录</span><div class="diary-filter-actions"><button type="button" class="more" id="clearDiaryFilters" hidden>清除筛选</button><button type="button" class="btn outline df-print-btn" id="printDiaryBtn">打印 / 存为 PDF</button><button type="button" class="btn outline df-export-btn" id="exportPlainTxt">导出当前显示记录 .txt</button></div></div>
   <p class="df-empty" id="diaryFilterEmpty" hidden>没有符合当前筛选条件的记录。<button type="button" class="more" id="emptyResetFilters">清除筛选条件</button></p>`:''}
   <div id="timeline">${entries.map((r,i)=>`<article class="entry" data-etype="${esc(r.type)}"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
   <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?'复诊日期 '+esc(r.next):''}</p>
@@ -452,6 +477,7 @@ const diary=(()=>{
    if($('#clearDiaryFilters'))$('#clearDiaryFilters').hidden=!active
    if($('#diaryFilterEmpty'))$('#diaryFilterEmpty').hidden=!(active&&list.length===0)
    if($('#exportPlainTxt'))$('#exportPlainTxt').disabled=list.length===0
+   if($('#printDiaryBtn'))$('#printDiaryBtn').disabled=list.length===0
    return list
   }
   const resetDiaryFilters=()=>{
@@ -480,27 +506,25 @@ const diary=(()=>{
     ui.toast('已取消导出，未生成任何文件',{type:'info',id:'diary-txt-cancel'})
     return
    }
-   const costSum=list.reduce((n,{r})=>n+(Number(r.cost)>0?Number(r.cost):0),0)
-   const lines=[
-    `白与光 · 私人治疗时间线（导出日期：${todayStr}）`,
-    '说明：本文件为本人主动导出的未加密明文记录，不含照片；带图记录已标注「（附照片）」。',
-    `范围：${filterSummaryLabel()}`,
-    `共 ${list.length} 条记录`+(costSum>0?`，本页费用合计 ¥${(Math.round(costSum*100)/100)}`:''),
-    '========================================'
-   ]
-   list.forEach(({r},i)=>{
-    lines.push(`${i+1}. ${r.date}｜${r.type}｜${r.area||'未填部位'}`)
-    if((r.note||'').trim())lines.push('   '+r.note.trim().split(/\r?\n/).map(l=>l.trim()).filter(Boolean).join('\n   '))
-    const meta=[]
-    if(r.cost!==''&&r.cost!==undefined&&r.cost!==null&&!(isNaN(Number(r.cost)))&&Number(r.cost)!==0)meta.push(`费用 ¥${r.cost}`)
-    if(r.next)meta.push(`下次复诊 ${r.next}`)
-    if(r.photo)meta.push('（附照片，存在本机日记内）')
-    if(meta.length)lines.push('   '+meta.join('　'))
-    lines.push('')
-   })
-   lines.push('----------------------------------------','本记录仅供个人就诊沟通参考，具体用药与光疗安排以医生处方和医嘱为准。')
-   download(`白与光-治疗时间线-${todayStr}.txt`,'\ufeff'+lines.join('\n'))
+   download(`白与光-治疗时间线-${todayStr}.txt`,'\ufeff'+buildTimelineText(list,'txt',filterSummaryLabel()))
    ui.toast('治疗时间线已导出为 .txt',{type:'success',description:'明文文件请妥善保管，勿发进群聊或共享相册',id:'diary-txt-export'})
+  }
+  const sortedFiltered=()=>filteredEntries().slice().sort((a,b)=>a.r.date.localeCompare(b.r.date)||a.idx-b.idx)
+  if($('#printDiaryBtn'))$('#printDiaryBtn').onclick=()=>{
+   if(s!==session||s.busy)return
+   const list=sortedFiltered()
+   if(!list.length){ui.toast('当前筛选没有可打印的记录',{type:'info',id:'diary-print-empty'});return}
+   const paper=document.querySelector('pre#paper')
+   if(paper)paper.textContent=buildTimelineText(list,'print',filterSummaryLabel())
+   window.print()
+  }
+  {
+   let paper=document.querySelector('pre#paper')
+   if(!paper){paper=document.createElement('pre');paper.id='paper';paper.dataset.diaryPaper='1';$('#main').appendChild(paper)}
+   window.__diaryPaperText=()=>{
+    const list=sortedFiltered()
+    return list.length?buildTimelineText(list,'print',filterSummaryLabel()):`白与光 · 私人治疗时间线（打印日期：${todayStr}）\n\n当前筛选没有可打印的记录。`
+   }
   }
   const areaGroups=()=>{
    const map=new Map()

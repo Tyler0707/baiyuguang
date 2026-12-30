@@ -711,7 +711,11 @@ document.addEventListener('click',e=>{
   ui.toast('就诊清单已导出',{type:'success',description:'已下载为 就诊清单.txt'})
  }
 })
-window.onbeforeprint=()=>{if($('#paper'))$('#paper').textContent=output()||'白与光 · 就诊清单（未填写）'}
+window.onbeforeprint=()=>{
+ const paper=document.querySelector('pre#paper');if(!paper)return
+ if(typeof window.__diaryPaperText==='function'){paper.textContent=window.__diaryPaperText();return}
+ paper.textContent=output()||'白与光 · 就诊清单（未填写）'
+}
 window.onhashchange=()=>{if(location.hash!=='#main')render()}
 render()
 

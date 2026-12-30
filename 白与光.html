@@ -807,6 +807,7 @@ button:disabled{opacity:.6;cursor:default}
 /* v19: Overdue next-visit hint */
 .followup-banner.overdue{background:#f8f4ec;border-style:dashed;border-color:rgba(140,78,20,.35)}
 .followup-banner .nowrap{white-space:nowrap}
+#logOverdueReview{min-height:44px;padding:8px 16px;white-space:nowrap}
 
 </style>
 
@@ -3885,7 +3886,7 @@ const diary=(()=>{
   ]
   groups.forEach(g=>{
    lines.push(`【${g.area}】`)
-   lines.push(`共 ${g.items.length} 次记录（${g.first} 至 ${g.last}）`+(g.cost>0?`，累计支出 ¥${g.cost}`:'')+(g.next?`，下次复诊 ${g.next}`:'')+(g.photoN?`，照片 ${g.photoN} 张`:'，暂无照片'))
+   lines.push(`共 ${g.items.length} 次记录（${g.first} 至 ${g.last}）`+(g.cost>0?`，累计支出 ¥${g.cost}`:'')+(g.next?(g.nextPast?`，复诊日期 ${g.next}（已过）`:`，下次复诊 ${g.next}`):'')+(g.photoN?`，照片 ${g.photoN} 张`:'，暂无照片'))
    g.items.slice(0,8).forEach(r=>{
     const nt=(r.note||'').trim().replace(/\s+/g,' ')
     lines.push(`- ${r.date}｜${r.type}`+(nt?`：${nt.length>120?nt.slice(0,120)+'…':nt}`:'')+(+r.cost>0?`（¥${r.cost}）`:'')+(r.photo?'（附照片）':''))
@@ -3913,7 +3914,7 @@ const diary=(()=>{
    <div class="kpi-card"><small>已填写费用合计</small><span class="kpi-val" id="diaryCost">¥0.00</span></div>
   </div>
   ${upcoming?`<div class="followup-banner"><div><strong>📅 下次复诊：${esc(upcoming)}</strong> <span>${daysLeft===0?'就在今天，别忘带就诊清单':'还有 '+daysLeft+' 天'}</span></div><button type="button" class="toggle-all" id="exportNextIcs">加入日历 .ics</button></div>`:''}
-  ${!upcoming&&overdueEntry?`<div class="followup-banner overdue" id="overdueBanner"><div><strong>📅 上次填写的复诊日期：<span class="nowrap">${esc(overdueEntry.next)}</span></strong> <span>已过去 ${overdueDays} 天 · 如果已经复诊，记一笔新的「复诊」并填写下次复诊日期，这里会自动更新</span></div></div>`:''}
+  ${!upcoming&&overdueEntry?`<div class="followup-banner overdue" id="overdueBanner"><div><strong>📅 上次填写的复诊日期：<span class="nowrap">${esc(overdueEntry.next)}</span></strong> <span>已过去 ${overdueDays} 天 · 如果已经复诊，记一笔新的「复诊」并填写下次复诊日期，这里会自动更新</span></div><button type="button" class="toggle-all" id="logOverdueReview">记一笔复诊</button></div>`:''}
   <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button>${photoCount>=2?'<button type="button" class="btn outline" id="comparePhotos">对比两张照片</button>':''}${entries.length?'<button type="button" class="btn outline" id="openPrepCard">复诊备战单</button>':''}<button id="archive" class="more">导出加密备份</button></div>
   <p class="backup-hint" id="backupHint" ${s.dirty?'':'hidden'}>💾 本次有尚未导出备份的新改动；换手机、换浏览器或清理数据前请先导出加密备份。</p>
   <p role="status">${message}</p><div id="pendingArchiveSlot"></div><div id="visitPrepSlot"></div><div id="editor"></div>
@@ -3942,6 +3943,7 @@ const diary=(()=>{
   ui.animateNumber($('#diaryCount'),entries.length,{suffix:' 条'})
   ui.animateNumber($('#diaryCost'),totalCost,{prefix:'¥',decimals:2})
   if($('#exportNextIcs'))$('#exportNextIcs').onclick=()=>exportIcs(upcoming,upcomingEntry.area)
+  if($('#logOverdueReview'))$('#logOverdueReview').onclick=()=>editor(-1,'复诊')
   if($('#comparePhotos'))$('#comparePhotos').onclick=()=>openPhotoCompare(entries)
   if($('#openPrepCard'))$('#openPrepCard').onclick=()=>{
    const slot=$('#visitPrepSlot');if(!slot||s!==session||s.busy)return
@@ -4098,12 +4100,13 @@ const diary=(()=>{
     const cost=Math.round(items.reduce((n,r)=>n+(Number(r.cost)>0?Number(r.cost):0),0)*100)/100
     const photoN=items.filter(r=>r.photo).length
     const nexts=items.filter(r=>r.next).map(r=>r.next).sort()
-    const futureNext=nexts.find(d=>d>=todayStr)||nexts[nexts.length-1]||''
-    return {area,items,first:dates[0],last:dates[dates.length-1],cost,photoN,next:futureNext}
+    const futureNext=nexts.find(d=>d>=todayStr)||''
+    const next=futureNext||nexts[nexts.length-1]||''
+    return {area,items,first:dates[0],last:dates[dates.length-1],cost,photoN,next,nextPast:!futureNext&&!!next}
    }).sort((a,b)=>b.last.localeCompare(a.last)||b.items.length-a.items.length)
   }
   const areaSummaryText=g=>{
-   const lines=[`【${g.area} · 随访小结】`,`共 ${g.items.length} 次记录（${g.first} 至 ${g.last}）`+(g.cost>0?`，累计支出 ¥${g.cost}`:'')+(g.next?`，下次复诊 ${g.next}`:'')]
+   const lines=[`【${g.area} · 随访小结】`,`共 ${g.items.length} 次记录（${g.first} 至 ${g.last}）`+(g.cost>0?`，累计支出 ¥${g.cost}`:'')+(g.next?(g.nextPast?`，复诊日期 ${g.next}（已过）`:`，下次复诊 ${g.next}`):'')]
    g.items.slice(0,8).forEach(r=>{lines.push(`- ${r.date}｜${r.type}`+(r.note.trim()?`：${r.note.trim().replace(/\s+/g,' ').slice(0,120)}`:'')+(+r.cost>0?`（¥${r.cost}）`:''))})
    if(g.items.length>8)lines.push(`（其余 ${g.items.length-8} 条见日记原文）`)
    lines.push('（照片保留在本机，复诊时可现场出示）')
@@ -4115,7 +4118,7 @@ const diary=(()=>{
    el.innerHTML=`<div class="area-tools"><p class="area-tools-note">按部位聚合全部 ${groups.length} 个部位（仅本机解锁内存统计，不上传）。</p><div class="area-tools-actions"><button type="button" class="btn outline df-print-btn" id="printAreaBtn">打印 / 存为 PDF</button><button type="button" class="btn outline df-export-btn" id="exportAreaTxt">导出部位小结 .txt</button></div></div>`+groups.map((g,gi)=>{
     const latest=g.items[0]
     return `<article class="area-group"><div class="between area-group-head"><h3>${esc(g.area)}</h3><small>${g.items.length} 次记录 · ${esc(g.first)} ～ ${esc(g.last)}</small></div>
-    <p class="area-group-meta">${g.cost>0?`<span>累计支出 ¥${esc(g.cost)}</span>`:''}${g.next?`<span>下次复诊 ${esc(g.next)}</span>`:''}<span>${g.photoN?`照片 ${g.photoN} 张`:'暂无照片'}</span></p>
+    <p class="area-group-meta">${g.cost>0?`<span>累计支出 ¥${esc(g.cost)}</span>`:''}${g.next?`<span>${g.nextPast?`复诊日期 ${esc(g.next)}（已过）`:`下次复诊 ${esc(g.next)}`}</span>`:''}<span>${g.photoN?`照片 ${g.photoN} 张`:'暂无照片'}</span></p>
     <p class="area-group-latest"><strong>最近（${esc(latest.date)} · ${esc(latest.type)}）：</strong>${latest.note.trim()?esc(latest.note.trim().slice(0,120)):'无文字备注'}</p>
     <div class="area-group-actions"><button type="button" class="btn outline" data-area-cmp="${gi}" ${g.photoN>=2?'':'disabled'}>对比该部位照片</button><button type="button" class="more" data-area-copy="${gi}">复制部位小结</button></div></article>`
    }).join('')
@@ -4304,7 +4307,7 @@ const diary=(()=>{
   }catch(err){if(s===session){const warn=$('#warning');if(warn){warn.textContent='未保存。'+err.message;warn.scrollIntoView()}}return false}
   finally{s.busy=false}
  }
- function editor(i){
+ function editor(i,presetType){
   const s=session,r=s.entries[i]
   if(s.busy)return
   const today=ui.todayStr()
@@ -4322,6 +4325,7 @@ const diary=(()=>{
   const f=$('#entryForm')
   ui.bindDropzone($('#photoZone'),{emptyText:'支持 JPEG、PNG 或 WebP（12 MB 以内），仅本地加密保存'})
   if(r)for(const k of ['date','type','area','cost','next','note'])f.elements[k].value=r[k]
+  else if(presetType&&['日常变化','治疗','复诊','费用'].includes(presetType))f.elements.type.value=presetType
   f._initial={};for(const k of ['date','type','cost','next','area','note'])f._initial[k]=f.elements[k].value
   const updateLastRef=()=>{
    const ref=f.querySelector('#lastAreaRef');if(!ref||!session)return

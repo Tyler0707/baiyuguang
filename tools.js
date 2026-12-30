@@ -1,6 +1,7 @@
 
 const toolsNav={trials:'全球新药库',cases:'治疗案例库',diary:'私人日记',map:'就医地图',review:'医学审核'}
-const toolLinks=()=>`<div class="toolLinks wrap">${Object.entries(toolsNav).map(([id,title])=>`<a href="#${id}" ${location.hash.split('/')[0]==='#'+id?'aria-current="page"':''}>${icon(id)}${title}</a>`).join('')}</div>`
+const patientTools=['trials','cases','diary','map']
+const toolLinks=()=>`<div class="toolLinks wrap">${patientTools.map(id=>`<a href="#${id}" ${location.hash.split('/')[0]==='#'+id?'aria-current="page"':''}>${icon(id)}${toolsNav[id]}</a>`).join('')}</div>`
 const esc=x=>String(x).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[s]))
 function outside(url,label){return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`}
 function download(name,text){
@@ -103,7 +104,7 @@ function initTrials(id){
    if(!btn.isConnected)return
    const changed=trials.filter(t=>current.trials.find(o=>o.id===t.id)?.date!==t.date)
    if(trials.some(t=>current.trials.find(o=>o.id===t.id)?.date>t.date))throw Error('stale')
-   current={checked:new Date().toISOString().slice(0,10),trials}
+   current={checked:ui.todayStr(),trials}
    msg.textContent=`${current.checked} 已联网核对，${changed.length} 项登记日期变化。仅本次打开期间有效，审批信息仍需人工复核。`
    ui.toast('临床试验登记已核对',{type:'success',id:'trials-sync',description:`${changed.length} 项登记日期有变化`})
    draw()

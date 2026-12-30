@@ -84,7 +84,7 @@ const diary=(()=>{
  window.addEventListener('pagehide',stop)
  window.addEventListener('pageshow',e=>{if(e.persisted&&$('#journal'))init()})
  function backup(v){
-  download('白与光-加密备份-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(v))
+  download('白与光-加密备份-'+ui.todayStr()+'.json',JSON.stringify(v))
   ui.toast('加密备份已下载',{type:'success',description:'请妥善保存文件与密码'})
  }
  async function init(){
@@ -98,12 +98,13 @@ const diary=(()=>{
    if(!box.isConnected)return
    box.innerHTML=`<div class="safe"><div class="privacy-pill">🔒 本地 AES-256 加密 · 数据不上传服务器</div><h2>${stored?'解锁日记':'创建私人日记'}</h2>
    <p>使用独立长密码。忘记密码无法恢复。更换浏览器、移动网页或清理浏览数据可能无法再读取记录，请定期导出加密备份。</p>
-   <form id="unlock" autocomplete="off"><label>日记密码（至少 12 个字符）<div class="pw-wrap"><input type="password" id="secret" minlength="12" maxlength="256" required autocomplete="off"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="secret">显示</span></div>${stored?'':'<div class="pw-meter" id="pwMeter">请输入至少 12 个字符（建议混合字母与数字）</div>'}</label>
-   ${stored?'':'<label>再次输入密码<div class="pw-wrap"><input id="repeat" type="password" required autocomplete="off"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="repeat">显示</span></div></label>'}
+   <form id="unlock" autocomplete="off"><label>日记密码（至少 12 个字符）<div class="pw-wrap"><input type="password" id="secret" minlength="12" maxlength="256" required autocomplete="${stored?'current-password':'new-password'}"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="secret">显示</span></div>${stored?'':'<div class="pw-meter" id="pwMeter">请输入至少 12 个字符（中文长句或混合字母数字均可）</div>'}</label>
+   ${stored?'':'<label>再次输入密码<div class="pw-wrap"><input id="repeat" type="password" minlength="12" maxlength="256" required autocomplete="new-password"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="repeat">显示</span></div></label>'}
    <button class="btn">${stored?'解锁':'创建并打开'}</button></form>
    <details><summary>备份与恢复</summary><p>导入时需要备份对应的密码。恢复会替换现有日记，请先备份。下载的备份仍需妥善保管。</p>
    ${stored?'<button id="archive" class="more">下载当前加密备份</button>':''}
-   <form id="restore" autocomplete="off"><div class="dropzone" id="restoreZone"><label style="margin:0">备份文件（支持拖拽 .json 到此处）<input type="file" accept=".json" required></label><div class="dz-meta">支持点击选择或直接拖拽加密备份文件</div></div><label>备份密码<input type="password" required autocomplete="off"></label><button class="btn outline">验证并恢复</button></form></details>
+   <form id="restore" autocomplete="off"><div class="dropzone" id="restoreZone"><label style="margin:0">备份文件（支持拖拽 .json 到此处）<input type="file" accept=".json" required></label><div class="dz-meta">支持点击选择或直接拖拽加密备份文件</div></div><label>备份密码<input type="password" required autocomplete="off"></label><button class="btn outline">验证并恢复</button></form>
+   ${stored?'<button type="button" class="forgot-erase" id="forgotErase">忘记密码且无法恢复备份？清除本机加密数据后重新创建</button>':''}</details>
    <p id="feedback" role="alert"></p></div><p>仅使用自己有权保存的照片，尽量避免人脸、姓名和单据。加密保护保存的数据，解锁时屏幕和内存中的内容仍然可见。</p>`
    ui.bindDropzone($('#restoreZone'),{emptyText:'支持点击选择或直接拖拽加密备份文件'})
    box.querySelectorAll('[data-pw-toggle]').forEach(btn=>{
@@ -117,14 +118,24 @@ const diary=(()=>{
     btn.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}}
    })
    if($('#pwMeter')){
-    $('#secret').addEventListener('input',()=>{
+    const updateMeter=()=>{
      const v=$('#secret').value.trim(),m=$('#pwMeter')
-     if(!v.length){m.textContent='请输入至少 12 个字符（建议混合字母与数字）';m.classList.remove('ok')}
-     else if(v.length<12){m.textContent=`已输入 ${v.length} 位，还差 ${12-v.length} 位`;m.classList.remove('ok')}
-     else{m.textContent=`✓ 长度已达标（${v.length} 位）`;m.classList.add('ok')}
-    })
+     if(!m)return
+     if(!v.length){m.textContent='请输入至少 12 个字符（中文长句或混合字母数字均可）';m.classList.remove('ok');return}
+     if(v.length<12){m.textContent=`已输入 ${v.length} 位，还差 ${12-v.length} 位`;m.classList.remove('ok');return}
+     m.classList.add('ok')
+     const weak=/^(.)\1+$/.test(v)||/^(0123456789|1234567890|abcdefghijklmnopqrstuvwxyz)/i.test(v)
+     m.textContent=`✓ 长度已达标（${v.length} 位）`+(weak||new Set(v).size<4?' · 字符太重复，建议换成一句你记得住的话':'')
+    }
+    $('#secret').addEventListener('input',updateMeter)
    }
-   if(stored)$('#archive').onclick=()=>backup(stored)
+   if(stored)$('#archive').onclick=()=>{backup(stored)}
+   if(stored)$('#forgotErase')?.addEventListener('click',async()=>{
+    if(!confirm('忘记密码后原数据无法找回。确定永久清除本浏览器内已加密的日记吗？（已导出的备份文件不受影响）'))return
+    if(prompt('请输入「清除」确认删除本机加密日记')!=='清除')return
+    try{await record(stored,null);if(box.isConnected){ui.toast('本机加密日记已清除',{type:'info'});init()}}
+    catch{const fb=$('#feedback');if(fb)fb.textContent='清除未完成，可能在其他窗口被修改，请刷新后重试。'}
+   })
    box.onsubmit=async e=>{
     e.preventDefault()
     const form=e.target,restore=form.id==='restore',button=form.querySelector('button')
@@ -135,8 +146,8 @@ const diary=(()=>{
     try{
      let v=stored
      if(restore){
-      const file=form.querySelector('input').files[0]
-      if(file.size>42000000)throw Error()
+      const fi=form.querySelector('input'),file=fi.files[0]||fi._droppedFile
+      if(!file||file.size>42000000)throw Error()
       v=JSON.parse(await file.text())
      }
      const pass=form.querySelector('[type=password]').value
@@ -152,25 +163,41 @@ const diary=(()=>{
       await record(stored,v)
      }
      if(!box.isConnected)return
-     session={key,entries,v,box}
+     session={key,entries,v,box,dirty:false}
      active();show()
     }catch{status.textContent='无法打开，请核对密码和备份，或检查浏览器存储权限及其他窗口。'}
-    finally{form.reset();button.disabled=false;delete box.dataset.busy}
+    finally{form.reset();const fi=form.querySelector('input[type=file]');if(fi)fi._droppedFile=null;button.disabled=false;delete box.dataset.busy;if(box.isConnected&&form.id==='unlock')$('#secret')?.dispatchEvent(new Event('input'))}
    }
   }catch{box.innerHTML='<p>无法使用安全存储。请用新版 Edge 或 Chrome 打开下载的网页，并允许本地存储。不会改用明文保存。</p>'}
  }
  function exportIcs(dateStr,summary){
-  const dt=dateStr.replace(/-/g,'')
-  const d=new Date(dateStr+'T00:00:00');d.setDate(d.getDate()+1)
-  const nextDt=d.toISOString().slice(0,10).replace(/-/g,'')
+  const [y,m,d]=dateStr.split('-').map(Number)
+  if(!y||!m||!d||Number.isNaN(Date.UTC(y,m-1,d)))return
+  const pad=n=>String(n).padStart(2,'0')
+  const dt=`${y}${pad(m)}${pad(d)}`
+  const end=new Date(Date.UTC(y,m-1,d+1))
+  const nextDt=`${end.getUTCFullYear()}${pad(end.getUTCMonth()+1)}${pad(end.getUTCDate())}`
   const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z')
-  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BaiYuGuang//Followup//CN','BEGIN:VEVENT',`UID:byg-${dt}-${Math.random().toString(36).slice(2,8)}@local`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${dt}`,`DTEND;VALUE=DATE:${nextDt}`,`SUMMARY:皮肤科复诊提醒（${summary||'白与光'}）`,'DESCRIPTION:记得携带「白与光」就诊清单与既往检查记录。','END:VEVENT','END:VCALENDAR'].join('\r\n')
+  const escIcs=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n')
+  const fold=line=>{
+   const out=[];let cur='',bytes=0
+   for(const ch of line){const b=encoder.encode(ch).length;if(bytes+b>73){out.push(cur);cur=' '+ch;bytes=1+b}else{cur+=ch;bytes+=b}}
+   out.push(cur);return out.join('\r\n')
+  }
+  const ics=[
+   'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BaiYuGuang//Followup//CN','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+   'BEGIN:VEVENT',`UID:byg-${dt}-${Math.random().toString(36).slice(2,8)}@local`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${dt}`,`DTEND;VALUE=DATE:${nextDt}`,
+   fold('SUMMARY:'+escIcs('皮肤科复诊提醒'+(summary?`（${summary}）`:''))),
+   fold('DESCRIPTION:'+escIcs('记得携带就诊清单与既往检查记录。')),
+   'BEGIN:VALARM','ACTION:DISPLAY',fold('DESCRIPTION:'+escIcs('明天有皮肤科复诊，请确认就诊清单与病历资料')),'TRIGGER:-P1D','END:VALARM',
+   'END:VEVENT','END:VCALENDAR'
+  ].join('\r\n')+'\r\n'
   const link=document.createElement('a')
   link.download=`复诊提醒-${dateStr}.ics`
   link.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}))
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
-  ui.toast('复诊日历文件已导出',{type:'success',description:'打开 .ics 文件即可添加到手机或电脑日历'})
+  ui.toast('复诊日历文件已导出',{type:'success',description:'打开 .ics 文件即可添加到手机或电脑日历，含提前一天提醒'})
  }
  function openPhotoLightbox(r){
   let dlg=$('#photoLightbox')
@@ -181,31 +208,88 @@ const diary=(()=>{
   dlg.showModal()
  }
  function openPhotoCompare(entries){
-  const withPhoto=entries.map((r,i)=>({r,i})).filter(x=>x.r.photo)
+  const withPhoto=entries.map((r,i)=>({r,i})).filter(x=>x.r.photo).sort((a,b)=>a.r.date.localeCompare(b.r.date)||b.i-a.i).map(x=>x.r)
   if(withPhoto.length<2)return
   let dlg=$('#photoCompare')
-  if(!dlg){dlg=document.createElement('dialog');dlg.id='photoCompare';dlg.className='photo-modal';document.body.appendChild(dlg)}
-  let left=withPhoto.length-1,right=0
-  const renderPair=()=>{
-   const L=withPhoto[left].r,R=withPhoto[right].r
-   dlg.innerHTML=`<div class="between"><strong>照片前后对比</strong><button type="button" class="toggle-all" id="closeCompare">关闭</button></div>
-   <div class="photo-pair">
-    <figure><label><small>较早记录</small><select id="cmpLeft">${withPhoto.map((x,k)=>`<option value="${k}" ${k===left?'selected':''}>${esc(x.r.date)} · ${esc(x.r.area)}</option>`).join('')}</select></label><img alt="对比照片左" src="${esc(L.photo)}"><figcaption>${esc(L.type)}${L.note?' · '+esc(L.note.slice(0,80)):''}</figcaption></figure>
-    <figure><label><small>近期记录</small><select id="cmpRight">${withPhoto.map((x,k)=>`<option value="${k}" ${k===right?'selected':''}>${esc(x.r.date)} · ${esc(x.r.area)}</option>`).join('')}</select></label><img alt="对比照片右" src="${esc(R.photo)}"><figcaption>${esc(R.type)}${R.note?' · '+esc(R.note.slice(0,80)):''}</figcaption></figure>
-   </div>`
-   dlg.querySelector('#closeCompare').onclick=()=>dlg.close()
-   dlg.querySelector('#cmpLeft').onchange=e=>{left=+e.target.value;renderPair()}
-   dlg.querySelector('#cmpRight').onchange=e=>{right=+e.target.value;renderPair()}
+  if(!dlg){dlg=document.createElement('dialog');dlg.id='photoCompare';dlg.className='photo-modal cmp-modal';document.body.appendChild(dlg)}
+  let left=0,right=withPhoto.length-1,zoom=1,mode='overlay'
+  const optionsHtml=sel=>withPhoto.map((r,k)=>`<option value="${k}" ${k===sel?'selected':''}>${esc(r.date)} · ${esc(r.area)}</option>`).join('')
+  dlg.innerHTML=`<div class="between"><strong>照片前后对比</strong><button type="button" class="toggle-all" id="closeCompare">关闭</button></div>
+  <p class="cmp-tip">叠图模式拖动分界线（或拖动滑杆）：分界线左边是照片 A，右边是照片 B。观察复色建议在相近光线、距离和角度下拍摄。</p>
+  <div class="photo-pair-selects">
+   <label><small>照片 A（左 / 底层）</small><select id="cmpLeft">${optionsHtml(left)}</select></label>
+   <button type="button" class="swap-btn" id="cmpSwap" title="交换 A 与 B" aria-label="交换照片 A 与 B">⇄</button>
+   <label><small>照片 B（右 / 上层）</small><select id="cmpRight">${optionsHtml(right)}</select></label>
+  </div>
+  <div class="cmp-toolbar">
+   <div class="chips" style="margin:0"><button type="button" id="cmpModeOverlay" aria-pressed="true">滑动叠图</button><button type="button" id="cmpModeSide" aria-pressed="false">并排查看</button></div>
+   <div class="cmp-zoom"><small>缩放</small><button type="button" data-cmp-zoom="-1" aria-label="缩小">－</button><output id="cmpZoomLabel">100%</output><button type="button" data-cmp-zoom="1" aria-label="放大">＋</button></div>
+  </div>
+  <div class="cmp-stage overlay" id="cmpStage" style="--pos:50%;--zoom:1">
+   <div class="cmp-cell cmp-cell-a"><img class="cmp-base" alt="照片 A"></div>
+   <div class="cmp-cell cmp-cell-b"><img class="cmp-top" alt="照片 B"></div>
+   <div class="cmp-divider" aria-hidden="true"></div>
+  </div>
+  <label class="cmp-slider-label"><span>分界线位置</span><input type="range" id="cmpSlider" min="0" max="100" value="50" aria-label="分界线位置"></label>
+  <div class="cmp-captions"><span id="cmpCapL"></span><span id="cmpCapR"></span></div>`
+  const stage=dlg.querySelector('#cmpStage'),slider=dlg.querySelector('#cmpSlider'),baseImg=dlg.querySelector('.cmp-base'),topImg=dlg.querySelector('.cmp-top')
+  const syncImgs=()=>{
+   const A=withPhoto[left],B=withPhoto[right]
+   baseImg.src=A.photo;topImg.src=B.photo
+   dlg.querySelector('#cmpCapL').textContent=`A：${A.date} · ${A.area}（${A.type}）`
+   dlg.querySelector('#cmpCapR').textContent=`B：${B.date} · ${B.area}（${B.type}）`
   }
+  const syncView=()=>{
+   stage.classList.toggle('overlay',mode==='overlay');stage.classList.toggle('side',mode==='side')
+   dlg.querySelector('#cmpModeOverlay').setAttribute('aria-pressed',String(mode==='overlay'))
+   dlg.querySelector('#cmpModeSide').setAttribute('aria-pressed',String(mode==='side'))
+   dlg.querySelector('.cmp-slider-label').hidden=mode!=='overlay'
+   stage.style.setProperty('--zoom',zoom)
+   dlg.querySelector('#cmpZoomLabel').textContent=Math.round(zoom*100)+'%'
+  }
+  const syncPos=v=>{const n=Math.max(0,Math.min(100,Math.round(+v||0)));stage.style.setProperty('--pos',n+'%');slider.value=n}
+  dlg.querySelector('#closeCompare').onclick=()=>dlg.close()
   dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
-  renderPair()
+  dlg.querySelector('#cmpLeft').onchange=e=>{left=+e.target.value;syncImgs()}
+  dlg.querySelector('#cmpRight').onchange=e=>{right=+e.target.value;syncImgs()}
+  dlg.querySelector('#cmpSwap').onclick=()=>{[left,right]=[right,left];dlg.querySelector('#cmpLeft').value=left;dlg.querySelector('#cmpRight').value=right;syncImgs()}
+  dlg.querySelector('#cmpModeOverlay').onclick=()=>{mode='overlay';syncView()}
+  dlg.querySelector('#cmpModeSide').onclick=()=>{mode='side';syncView()}
+  dlg.querySelector('.cmp-zoom').onclick=e=>{
+   const b=e.target.closest('[data-cmp-zoom]');if(!b)return
+   zoom=Math.max(1,Math.min(3,Math.round((zoom+(+b.dataset.cmpZoom>0?.25:-.25))*100)/100));syncView()
+  }
+  slider.oninput=e=>syncPos(e.target.value)
+  let dragging=false
+  const posFromEvent=e=>{const r=stage.getBoundingClientRect();if(r.width)syncPos((e.clientX-r.left)/r.width*100)}
+  stage.onpointerdown=e=>{if(mode!=='overlay')return;dragging=true;posFromEvent(e);try{stage.setPointerCapture(e.pointerId)}catch{}}
+  stage.onpointermove=e=>{if(dragging)posFromEvent(e)}
+  stage.onpointerup=stage.onpointercancel=()=>{dragging=false}
+  syncImgs();syncView()
   dlg.showModal()
+ }
+ function summaryText(){
+  if(!session)return ''
+  const items=session.entries.slice(0,8)
+  const lines=items.map(r=>{
+   const head=`${r.date}｜${r.type}｜${r.area}`+(+r.cost>0?`｜支出 ¥${r.cost}`:'')+(r.next?`｜下次复诊 ${r.next}`:'')
+   const body=r.note.trim()?`\n  记录：${r.note.trim().replace(/\s+/g,' ').slice(0,160)}`:''
+   return head+body
+  })
+  return `【日记复诊摘要（最近 ${items.length} 条）】\n`+lines.join('\n')+'\n（照片保留在本机，复诊时可现场出示）'
+ }
+ function hasUnsaved(){
+  if(!session)return false
+  const f=$('#entryForm')
+  if(!f||!f._initial)return false
+  for(const k of ['date','type','cost','next','area','note'])if(String(f.elements[k].value)!==String(f._initial[k]))return true
+  return !!(f.elements.photo?.files?.length||f.elements.photo?._droppedFile)
  }
  function show(message=''){
   const s=session,{box,entries}=s
   box.onsubmit=null
   const totalCost=entries.reduce((n,r)=>n+Math.round(Number(r.cost)*100),0)/100
-  const todayStr=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)
+  const todayStr=ui.todayStr()
   const upcomingEntry=entries.filter(r=>r.next&&r.next>=todayStr).sort((a,b)=>a.next.localeCompare(b.next))[0]
   const upcoming=upcomingEntry?.next
   const daysLeft=upcoming?Math.round((new Date(upcoming+'T00:00:00')-new Date(todayStr+'T00:00:00'))/86400000):null
@@ -217,13 +301,24 @@ const diary=(()=>{
   </div>
   ${upcoming?`<div class="followup-banner"><div><strong>📅 下次复诊：${esc(upcoming)}</strong> <span>${daysLeft===0?'就在今天，别忘带就诊清单':'还有 '+daysLeft+' 天'}</span></div><button type="button" class="toggle-all" id="exportNextIcs">加入日历 .ics</button></div>`:''}
   <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button>${photoCount>=2?'<button type="button" class="btn outline" id="comparePhotos">对比两张照片</button>':''}<button id="archive" class="more">导出加密备份</button></div>
+  <p class="backup-hint" id="backupHint" ${s.dirty?'':'hidden'}>💾 本次有尚未导出备份的新改动；换手机、换浏览器或清理数据前请先导出加密备份。</p>
   <p role="status">${message}</p><div id="editor"></div>
   ${entries.length?`<div class="chips" id="diaryChips" style="margin:14px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
   <div id="timeline">${entries.map((r,i)=>`<article class="entry" data-etype="${esc(r.type)}"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
   <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?'复诊日期 '+esc(r.next):''}</p>
   <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button>${r.next?`　<button type="button" data-ics="${i}">日历提醒</button>`:''}</div>
   ${r.photo?`<a href="#" data-zoom="${i}"><img alt="放大查看本次记录照片" src="${esc(r.photo)}"></a>`:''}</article>`).join('')||'<p>尚无记录。可以从第一次发现白斑或最近一次复诊开始。</p>'}</div>
-  <button id="erase" class="sub">删除本机日记</button><p id="warning" role="alert"></p>`
+  <details class="vault-settings"><summary>修改密码 · 带入就诊清单</summary>
+   <form id="changePwForm" autocomplete="off"><h3>修改日记密码</h3><p class="form-note">验证当前解锁状态后，用新密码和盐重新加密全部记录。修改后旧密码失效，旧备份仍需旧密码打开。</p>
+   <label>新密码（至少 12 个字符）<div class="pw-wrap"><input type="password" id="newPw" minlength="12" maxlength="256" required autocomplete="new-password"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="newPw">显示</span></div></label>
+   <label>再次输入新密码<div class="pw-wrap"><input type="password" id="newPw2" minlength="12" maxlength="256" required autocomplete="new-password"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="newPw2">显示</span></div></label>
+   <button type="submit" class="btn outline">更新密码并重新加密</button><p id="changePwFeedback" role="status"></p></form>
+   <h3 class="sub">复诊前整理给医生看</h3>
+   <p class="form-note">把最近最多 8 条记录整理成文字摘要放进「就诊清单」的补充记录（不含照片）。带入后内容为明文，仅在当前标签页会话暂存，日记随即自动锁定。</p>
+   <button type="button" class="btn outline" id="sendToVisit" ${entries.length?'':'disabled'}>把近期记录带入就诊清单</button>
+  </details>
+  <button type="button" id="erase">删除本机日记</button><p id="warning" role="alert"></p>`
+  const syncBackupHint=()=>{if(s===session&&$('#backupHint'))$('#backupHint').hidden=!s.dirty}
   ui.animateNumber($('#diaryCount'),entries.length,{suffix:' 条'})
   ui.animateNumber($('#diaryCost'),totalCost,{prefix:'¥',decimals:2})
   if($('#exportNextIcs'))$('#exportNextIcs').onclick=()=>exportIcs(upcoming,upcomingEntry.area)
@@ -236,8 +331,36 @@ const diary=(()=>{
    $('#timeline').querySelectorAll('.entry').forEach(el=>el.hidden=t!=='全部'&&el.dataset.etype!==t)
   }
   $('#lock').onclick=()=>{lock();ui.toast('日记已锁定',{type:'info',duration:2200})}
-  $('#archive').onclick=()=>backup(s.v)
+  $('#archive').onclick=()=>{backup(s.v);s.dirty=false;syncBackupHint()}
   $('#addEntry').onclick=()=>editor(-1)
+  box.querySelectorAll('.vault-settings [data-pw-toggle]').forEach(btn=>{
+   const flip=()=>{const inp=btn.closest('.pw-wrap').querySelector('input');const showPw=inp.type==='password';inp.type=showPw?'text':'password';btn.textContent=showPw?'隐藏':'显示'}
+   btn.onclick=flip;btn.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}}
+  })
+  $('#changePwForm').onsubmit=async e=>{
+   e.preventDefault();e.stopPropagation()
+   if(s!==session||s.busy)return
+   const p1=$('#newPw').value,p2=$('#newPw2').value,fb=$('#changePwFeedback'),btn=e.target.querySelector('button[type=submit]')
+   if(p1.trim().length<12||p1!==p2){fb.textContent='两次新密码必须一致，且至少 12 个非首尾空格字符。';return}
+   s.busy=true;btn.disabled=true;fb.textContent='正在重新加密…'
+   try{
+    const salt=encode(random(16)),key=await keyFor(p1,salt)
+    const next=await seal(key,salt,s.entries)
+    if(s!==session)return
+    await record(s.v,next)
+    if(s!==session)return
+    s.key=key;s.v=next;s.dirty=true;s.busy=false
+    show('密码已更新，下次解锁请使用新密码。')
+    ui.toast('日记密码已修改',{type:'success',description:'旧备份仍需旧密码打开；建议导出一份新备份'})
+   }catch(err){s.busy=false;fb.textContent='修改未完成：'+(err.message||'请稍后重试')}
+   finally{btn.disabled=false}
+  }
+  $('#sendToVisit').onclick=()=>{
+   if(!entries.length)return
+   if(!confirm('将把近期记录整理为文字摘要放入就诊清单（明文暂存于当前标签页），照片不会复制，日记随后自动锁定。确定继续吗？'))return
+   const text=summaryText()
+   bringDiaryToVisit(text)
+  }
   $('#erase').onclick=async()=>{
    if(s.busy||!confirm('永久删除本浏览器内的加密日记？导出的文件需另行处理。'))return
    if(prompt('输入「删除日记」确认清除本机日记')!=='删除日记')return
@@ -262,7 +385,7 @@ const diary=(()=>{
    if(s!==session)return
    await record(s.v,next)
    if(s!==session)return
-   s.v=next;s.entries=items;show('已加密保存。')
+   s.v=next;s.entries=items;s.dirty=true;show('已加密保存。')
    ui.toast('已加密保存',{type:'success',duration:2400})
   }catch(err){if(s===session){const warn=$('#warning');warn.textContent='未保存。'+err.message;warn.scrollIntoView()}}
   finally{s.busy=false}
@@ -270,27 +393,29 @@ const diary=(()=>{
  function editor(i){
   const s=session,r=s.entries[i]
   if(s.busy)return
-  const today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)
+  const today=ui.todayStr()
   $('#editor').innerHTML=`<form class="safe" autocomplete="off" id="entryForm">
   <div class="compare"><label>日期<input type="date" name="date" required max="${today}" value="${today}"></label>
   <label>类型<select name="type">${['日常变化','治疗','复诊','费用'].map(x=>`<option>${x}</option>`).join('')}</select></label>
   <label>支出（元）<input name="cost" min="0" max="9999999" step="0.01" type="number"></label><label>下次复诊<input name="next" type="date"></label></div>
-  <label>部位或标题<input name="area" maxlength="60" required></label>
-  <label>变化、治疗经过或医生嘱咐<textarea name="note" maxlength="4000"></textarea></label>
+  <label>部位或标题<input name="area" maxlength="60" required placeholder="例如：左手手背、右侧额角"></label>
+  <label>变化、治疗经过或医生嘱咐<textarea name="note" maxlength="4000" placeholder="例如：照光第 4 周，白斑边缘有少量色素点；医生嘱咐…"></textarea></label>
   <div class="dropzone" id="photoZone"><label style="margin:0">照片（可选，支持拖拽，最长边压缩到 1400 像素）<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="dz-meta">支持 JPEG、PNG 或 WebP（12 MB 以内），仅本地加密保存</div><div class="dz-preview" hidden></div></div>
   ${r?.photo?'<label><input type="checkbox" name="drop"> 移除原照片</label>':''}
-  <div class="actions"><button class="btn">加密保存</button><button type="button" id="dismiss">取消</button></div><p role="alert" id="formError"></p></form>`
+  <div class="actions"><button type="submit" class="btn">加密保存</button><button type="button" id="dismiss">取消</button></div><p role="alert" id="formError"></p></form>`
   const f=$('#entryForm')
   ui.bindDropzone($('#photoZone'),{emptyText:'支持 JPEG、PNG 或 WebP（12 MB 以内），仅本地加密保存'})
   if(r)for(const k of ['date','type','area','cost','next','note'])f.elements[k].value=r[k]
+  f._initial={};for(const k of ['date','type','cost','next','area','note'])f._initial[k]=f.elements[k].value
   $('#dismiss').onclick=()=>f.remove()
   f.scrollIntoView({block:'nearest'})
   f.onsubmit=async e=>{
    e.preventDefault()
-   const data=Object.fromEntries(new FormData(f)),button=f.querySelector('button')
+   const data=Object.fromEntries(new FormData(f)),button=f.querySelector('button[type=submit]')
    button.disabled=true
    try{
-    data.photo=data.photo.size?await picture(data.photo):data.drop?'':r?.photo||''
+    const pf=f.elements.photo,photoFile=(pf.files&&pf.files[0])||pf._droppedFile||null
+    data.photo=photoFile?await picture(photoFile):data.drop?'':r?.photo||''
     delete data.drop
     if(!f.isConnected||session!==s)return
     const items=[...s.entries]
@@ -300,6 +425,6 @@ const diary=(()=>{
    finally{button.disabled=false}
   }
  }
- return {init,stop}
+ return {init,stop,hasUnsaved}
 })()
 

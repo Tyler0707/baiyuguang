@@ -5,6 +5,11 @@ const ui = (() => {
   const reducedMotion = () =>
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+  // Local calendar date helpers (avoid UTC ISO shifting dates in UTC+8 mornings)
+  function todayStr(d = new Date()) {
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+  }
+
   // 1. Sonner-style stacked toast notifications
   let toastHost = null
   function ensureToastHost() {
@@ -38,6 +43,7 @@ const ui = (() => {
       const all = [...host.querySelectorAll('.toast:not(.leaving)')]
       if (all.length > 4) dismissToast(all[0])
     }
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status')
     if (el._timer) { clearTimeout(el._timer); el._timer = null }
     el.className = `toast toast-${type}`
     el.innerHTML = `<span class="toast-icon" aria-hidden="true">${toastIcons[type] || toastIcons.info}</span>`
@@ -128,7 +134,10 @@ const ui = (() => {
       }
     }
 
-    input.addEventListener('change', () => updateInfo(input.files[0]))
+    input.addEventListener('change', () => {
+      if (input.files.length) input._droppedFile = null
+      updateInfo(input.files[0] || input._droppedFile)
+    })
     ;['dragenter', 'dragover'].forEach(ev => zone.addEventListener(ev, e => {
       e.preventDefault(); zone.classList.add('dragover')
     }))
@@ -138,14 +147,18 @@ const ui = (() => {
     zone.addEventListener('drop', e => {
       const file = e.dataTransfer?.files?.[0]
       if (!file) return
+      let assigned = false
       try {
         const dt = new DataTransfer()
         dt.items.add(file)
         input.files = dt.files
-        input.dispatchEvent(new Event('change', { bubbles: true }))
-      } catch {
-        updateInfo(file)
+        assigned = input.files.length > 0
+      } catch {}
+      if (!assigned) {
+        try { input.value = '' } catch {}
+        input._droppedFile = file
       }
+      input.dispatchEvent(new Event('change', { bubbles: true }))
     })
   }
 
@@ -230,5 +243,5 @@ const ui = (() => {
     onScroll()
   }
 
-  return { toast, dismissToast, animateNumber, bindDropzone, bindCarousel, initChrome }
+  return { toast, dismissToast, animateNumber, bindDropzone, bindCarousel, initChrome, todayStr }
 })()

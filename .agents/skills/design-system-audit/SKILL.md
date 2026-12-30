@@ -21,6 +21,9 @@ Use this skill whenever creating or modifying any HTML, CSS, or UI JavaScript in
 - **Live numbers**: Use `ui.animateNumber(el, value, opts)` with `tabular-nums` for dynamic counts and totals.
 - **File uploads**: Wrap `<input type="file">` inside `.dropzone` and bind `ui.bindDropzone(...)`.
 - **Grid safety**: Any flex/scroll container (such as carousels or code blocks) placed inside a CSS Grid child must have `min-width: 0` on the grid item to prevent 320px horizontal overflow.
+- **Active chip contrast (`:hover`)**: `.chips button:hover` has specificity `(0,2,1)` and overrides `.chips [aria-pressed=true]` `(0,2,0)`. Always keep `.chips button[aria-pressed=true]:hover { background: var(--green-dark); color: #fff }` so hovering an active filter/mode chip never turns text green-on-green (invisible). Also avoid stacking single-item grid children with `grid-column: 1/-1` in the middle of DOM order on mobile; place A / swap / B explicitly on `grid-row: 1` with `grid-template-columns: minmax(0,1fr) 40px minmax(0,1fr)`.
+- **Photo compare layout**: Keep overlay and side-by-side modes inside the same `.cmp-stage` with `overflow:hidden` `.cmp-cell` wrappers around the two `<img>` nodes. Left of `--pos` must be photo A (bottom, unclipped), right of `--pos` must be photo B (`.cmp-cell-b` with `clip-path: inset(0 0 0 var(--pos))`). Keep the total `<img>` count at 2 for tests and memory cleanliness.
+- **Local calendar dates**: Use `ui.todayStr()` instead of `new Date().toISOString().slice(0,10)` for default dates, `max` attributes, countdowns, and filenames so UTC+8 early mornings (00:00–08:00) do not shift to yesterday. For `.ics` all-day events, compute `DTEND` via `Date.UTC(y, m-1, d+1)` (exclusive next day), escape `\ ; ,` newlines, and fold lines at ≤73 UTF-8 bytes.
 - **Offline guarantee**: Never load remote fonts, icons, or CDN scripts on page load. Keep everything self-contained so `build.cjs` produces a 100% offline `白与光.html`.
 
 ## Step 3: Build & Functional Regression
@@ -30,12 +33,16 @@ node build.cjs
 node verify.cjs
 $env:GUIDE_FILE="白与光.html"; node verify.cjs; Remove-Item Env:GUIDE_FILE
 node check-v2.cjs
+node check-v3.cjs
+node check-v4.cjs
+$env:GUIDE_FILE="白与光.html"; node check-v4.cjs; Remove-Item Env:GUIDE_FILE
 ```
 All 96+ viewport checks and interactive flows must pass with zero console errors, zero page errors, and zero unintended network requests.
 
 ## Step 4: Rendered Screenshot Visual Audit (Mandatory)
 1. Capture rendered screenshots of key pages (`home`, `treatment`, `trials`, `diary`, `map`) at both **desktop (`1440×900`)** and **mobile (`390×844`)** using Playwright into the scratch/temp directory.
-2. Inspect the screenshots directly using `read_file` and check:
+2. Also capture interactive states: `#search[open]` (empty and typed query), `.pq-box` priority list, `.vault-settings[open]`, and both `#photoCompare` modes (`.cmp-stage.overlay` and `.cmp-stage.side`), plus hovered active `.chips` buttons.
+3. Inspect the screenshots directly using `read_file` and check:
    - **Alignment**: Header items, cards, comparison columns, KPI cards, and badges align cleanly on their grid tracks.
    - **Whitespace & Breathing Room**: Generous margins around headings, sections, and cards; no cramped text or touching borders.
    - **Visual Hierarchy**: Clear contrast between headings, body copy, metadata, and primary vs. secondary CTAs.

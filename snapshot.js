@@ -1,6 +1,43 @@
 const snapshot = {
-  "checked": "2026-12-27",
+  "checked": "2026-12-30",
   "trials": [
+    {
+      "name": "TEV-53408",
+      "id": "NCT06625177",
+      "title": "A Trial to Test the Safety and Efficacy of TEV-53408 in Participants With Vitiligo",
+      "status": "RECRUITING",
+      "date": "2026-12-28",
+      "phase": "1",
+      "countries": [
+        "United States"
+      ],
+      "sites": [],
+      "results": false
+    },
+    {
+      "name": "芦可替尼 Ruxolitinib",
+      "id": "NCT06719024",
+      "title": "Topical Ruxolitinib for Face and Neck Vitiligo of Adult Chinese Patients Refractory to Topical Calcineurin Inhibitor",
+      "status": "ACTIVE_NOT_RECRUITING",
+      "date": "2026-12-28",
+      "phase": "2/3",
+      "countries": [
+        "Hong Kong"
+      ],
+      "sites": [],
+      "results": false
+    },
+    {
+      "name": "TEV-53408",
+      "id": "NCT07920211",
+      "title": "Two Trials to Evaluate TEV-53408 in Participants With Non-Segmental Vitiligo",
+      "status": "NOT_YET_RECRUITING",
+      "date": "2026-12-28",
+      "phase": "2/3",
+      "countries": [],
+      "sites": [],
+      "results": false
+    },
     {
       "name": "芦可替尼 Ruxolitinib",
       "id": "NCT06548360",
@@ -53,19 +90,6 @@ const snapshot = {
         "Czechia",
         "Poland",
         "United States"
-      ],
-      "sites": [],
-      "results": false
-    },
-    {
-      "name": "芦可替尼 Ruxolitinib",
-      "id": "NCT06719024",
-      "title": "Topical Ruxolitinib for Face and Neck Vitiligo of Adult Chinese Patients Refractory to Topical Calcineurin Inhibitor",
-      "status": "ACTIVE_NOT_RECRUITING",
-      "date": "2026-12-09",
-      "phase": "2/3",
-      "countries": [
-        "Hong Kong"
       ],
       "sites": [],
       "results": false
@@ -259,30 +283,6 @@ const snapshot = {
           "state": "UNKNOWN"
         }
       ],
-      "results": false
-    },
-    {
-      "name": "TEV-53408",
-      "id": "NCT06625177",
-      "title": "A Trial to Test the Safety and Efficacy of TEV-53408 in Participants With Vitiligo",
-      "status": "RECRUITING",
-      "date": "2026-11-20",
-      "phase": "1",
-      "countries": [
-        "United States"
-      ],
-      "sites": [],
-      "results": false
-    },
-    {
-      "name": "TEV-53408",
-      "id": "NCT07920211",
-      "title": "Two Trials to Evaluate TEV-53408 in Participants With Non-Segmental Vitiligo",
-      "status": "NOT_YET_RECRUITING",
-      "date": "2026-11-05",
-      "phase": "2/3",
-      "countries": [],
-      "sites": [],
       "results": false
     },
     {

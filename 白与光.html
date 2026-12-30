@@ -745,6 +745,17 @@ button:disabled{opacity:.6;cursor:default}
 @media(max-width:860px){.scene-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.scene-card .badge{display:none}}
 @media(max-width:360px){.scene-grid{grid-template-columns:minmax(0,1fr)}.scene-card{padding:13px 12px}}
+.diary-filter-bar{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;margin:4px 0 10px}
+.diary-filter-bar label{display:block;font-size:13.5px;font-weight:600;color:var(--ink)}
+.diary-filter-bar input[type=search],.diary-filter-bar select{display:block;width:100%;margin-top:6px;font-weight:400;font-size:15px;padding:10px 12px;min-height:44px;background:#fff;border:1px solid #9ab8ab;border-radius:11px}
+.diary-filter-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;font-size:13.5px;color:var(--muted)}
+.diary-filter-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.diary-filter-actions .more{min-height:44px;padding:6px 4px}
+.df-export-btn{min-height:44px;padding:8px 15px;font-size:13.5px}
+.df-export-btn:disabled{opacity:.45;cursor:not-allowed}
+.df-empty{margin:0 0 14px;padding:12px 14px;background:#f5f9f6;border:1px solid var(--hairline);border-radius:10px;font-size:14px;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.df-empty .more{min-height:44px;padding:6px 4px}
+@media(max-width:640px){.diary-filter-bar{grid-template-columns:minmax(0,1fr);gap:10px}.diary-filter-foot{align-items:flex-start;flex-direction:column}.diary-filter-actions{width:100%;justify-content:space-between}.df-export-btn{flex:1}}
 
 </style>
 
@@ -3572,6 +3583,12 @@ const diary=(()=>{
   const f=flat(raw)
   return f.length>180?f.slice(0,180)+'…（完整见该条日记）':f
  }
+ function shiftYmdLocal(ymd,days){
+  const [y,m,d]=ymd.split('-').map(Number)
+  const dt=new Date(y,m-1,d+days)
+  const p=n=>String(n).padStart(2,'0')
+  return `${dt.getFullYear()}-${p(dt.getMonth()+1)}-${p(dt.getDate())}`
+ }
  function show(message=''){
   const s=session,{box,entries}=s
   box.onsubmit=null
@@ -3592,6 +3609,9 @@ const diary=(()=>{
   <p role="status">${message}</p><div id="pendingArchiveSlot"></div><div id="visitPrepSlot"></div><div id="editor"></div>
   ${entries.length?`<div class="chips diary-view-chips" id="diaryViewChips" style="margin:14px 0 8px"><button type="button" data-dview="timeline" aria-pressed="true">时间线</button><button type="button" data-dview="area" aria-pressed="false">按部位汇总</button></div>`:''}
   ${entries.length?`<div class="chips" id="diaryChips" style="margin:4px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
+  ${entries.length?`<div class="diary-filter-bar" id="diaryFilterBar"><label class="df-search"><span>搜索部位或内容</span><input type="search" id="diarySearchInput" maxlength="60" autocomplete="off" placeholder="例如：光疗、发红、左手…"></label><label class="df-range"><span>时间范围</span><select id="diaryRangeSelect"><option value="all">全部时间</option><option value="sinceReview">上次复诊之后</option><option value="30">近 30 天</option><option value="90">近 90 天</option><option value="180">近 180 天</option></select></label></div>
+  <div class="diary-filter-foot" id="diaryFilterFoot"><span id="diaryFilterCount" role="status">共 ${entries.length} 条记录</span><div class="diary-filter-actions"><button type="button" class="more" id="clearDiaryFilters" hidden>清除筛选</button><button type="button" class="btn outline df-export-btn" id="exportPlainTxt">导出当前显示记录 .txt</button></div></div>
+  <p class="df-empty" id="diaryFilterEmpty" hidden>没有符合当前筛选条件的记录。<button type="button" class="more" id="emptyResetFilters">清除筛选条件</button></p>`:''}
   <div id="timeline">${entries.map((r,i)=>`<article class="entry" data-etype="${esc(r.type)}"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
   <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?'复诊日期 '+esc(r.next):''}</p>
   <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button>${r.next?`　<button type="button" data-ics="${i}">日历提醒</button>`:''}</div>
@@ -3643,12 +3663,94 @@ const diary=(()=>{
     bringDiaryToVisit(text,nextDate)
    }
   }
+  let filterType='全部',filterQ='',filterRange='all'
+  const reviewDates=entries.filter(r=>r.type==='复诊'&&ui.isValidYmd(r.date)).map(r=>r.date).sort()
+  const lastReviewDate=reviewDates.length?reviewDates[reviewDates.length-1]:''
+  const rangeCutoff=()=>{
+   if(filterRange==='all')return ''
+   if(filterRange==='sinceReview')return lastReviewDate
+   const n=+filterRange
+   return n>0?shiftYmdLocal(todayStr,-(n-1)):''
+  }
+  const filteredEntries=()=>{
+   const fq=filterQ.trim().toLowerCase()
+   const cut=rangeCutoff()
+   return entries.map((r,idx)=>({r,idx})).filter(({r})=>{
+    if(filterType!=='全部'&&r.type!==filterType)return false
+    if(filterRange==='sinceReview'){if(!lastReviewDate||!(r.date>lastReviewDate))return false}
+    else if(filterRange!=='all'&&cut&&!(r.date>=cut))return false
+    if(fq&&!(String(r.note||'')+' '+String(r.area||'')+' '+String(r.type||'')).toLowerCase().includes(fq))return false
+    return true
+   })
+  }
+  const filterSummaryLabel=()=>{
+   const bits=[]
+   bits.push(filterType==='全部'?'全部类型':`类型「${filterType}」`)
+   if(filterRange==='all')bits.push('全部时间')
+   else if(filterRange==='sinceReview')bits.push(lastReviewDate?`上次复诊（${lastReviewDate}）之后`:'上次复诊之后（日记中暂无复诊记录）')
+   else bits.push(`近 ${filterRange} 天（自 ${rangeCutoff()} 起，含今天）`)
+   if(filterQ.trim())bits.push(`关键词「${filterQ.trim().slice(0,60)}」`)
+   return bits.join(' · ')
+  }
+  const applyDiaryFilters=()=>{
+   const list=filteredEntries()
+   const matchIdx=new Set(list.map(x=>x.idx))
+   const tl=$('#timeline')
+   if(tl)tl.querySelectorAll('.entry').forEach((el,i)=>{el.hidden=!matchIdx.has(i)})
+   const active=filterType!=='全部'||filterRange!=='all'||!!filterQ.trim()
+   if($('#diaryFilterCount'))$('#diaryFilterCount').textContent=active?`筛选出 ${list.length} / 共 ${entries.length} 条记录`:`共 ${entries.length} 条记录`
+   if($('#clearDiaryFilters'))$('#clearDiaryFilters').hidden=!active
+   if($('#diaryFilterEmpty'))$('#diaryFilterEmpty').hidden=!(active&&list.length===0)
+   if($('#exportPlainTxt'))$('#exportPlainTxt').disabled=list.length===0
+   return list
+  }
+  const resetDiaryFilters=()=>{
+   filterType='全部';filterQ='';filterRange='all'
+   if($('#diarySearchInput'))$('#diarySearchInput').value=''
+   if($('#diaryRangeSelect'))$('#diaryRangeSelect').value='all'
+   if($('#diaryChips'))$('#diaryChips').querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',i===0?'true':'false'))
+   applyDiaryFilters()
+  }
   if($('#diaryChips'))$('#diaryChips').onclick=e=>{
    const b=e.target.closest('[data-dtype]')
    if(!b)return
-   $('#diaryChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))
-   const t=b.dataset.dtype
-   $('#timeline').querySelectorAll('.entry').forEach(el=>el.hidden=t!=='全部'&&el.dataset.etype!==t)
+   $('#diaryChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'))
+   filterType=b.dataset.dtype
+   applyDiaryFilters()
+  }
+  if($('#diarySearchInput'))$('#diarySearchInput').oninput=e=>{filterQ=e.target.value;applyDiaryFilters()}
+  if($('#diaryRangeSelect'))$('#diaryRangeSelect').onchange=e=>{filterRange=e.target.value;applyDiaryFilters()}
+  if($('#clearDiaryFilters'))$('#clearDiaryFilters').onclick=resetDiaryFilters
+  if($('#emptyResetFilters'))$('#emptyResetFilters').onclick=resetDiaryFilters
+  if($('#exportPlainTxt'))$('#exportPlainTxt').onclick=()=>{
+   if(s!==session||s.busy)return
+   const list=filteredEntries().slice().sort((a,b)=>a.r.date.localeCompare(b.r.date)||a.idx-b.idx)
+   if(!list.length){ui.toast('当前筛选没有可导出的记录',{type:'info',id:'diary-txt-empty'});return}
+   if(!confirm(`即将导出当前显示的 ${list.length} 条日记记录为「未加密」的 .txt 明文文件（不含照片原图）。\n\n文件可能保存在共享下载目录或浏览器下载记录中。确定导出吗？`)){
+    ui.toast('已取消导出，未生成任何文件',{type:'info',id:'diary-txt-cancel'})
+    return
+   }
+   const costSum=list.reduce((n,{r})=>n+(Number(r.cost)>0?Number(r.cost):0),0)
+   const lines=[
+    `白与光 · 私人治疗时间线（导出日期：${todayStr}）`,
+    '说明：本文件为本人主动导出的未加密明文记录，不含照片；带图记录已标注「（附照片）」。',
+    `范围：${filterSummaryLabel()}`,
+    `共 ${list.length} 条记录`+(costSum>0?`，本页费用合计 ¥${(Math.round(costSum*100)/100)}`:''),
+    '========================================'
+   ]
+   list.forEach(({r},i)=>{
+    lines.push(`${i+1}. ${r.date}｜${r.type}｜${r.area||'未填部位'}`)
+    if((r.note||'').trim())lines.push('   '+r.note.trim().split(/\r?\n/).map(l=>l.trim()).filter(Boolean).join('\n   '))
+    const meta=[]
+    if(r.cost!==''&&r.cost!==undefined&&r.cost!==null&&!(isNaN(Number(r.cost)))&&Number(r.cost)!==0)meta.push(`费用 ¥${r.cost}`)
+    if(r.next)meta.push(`下次复诊 ${r.next}`)
+    if(r.photo)meta.push('（附照片，存在本机日记内）')
+    if(meta.length)lines.push('   '+meta.join('　'))
+    lines.push('')
+   })
+   lines.push('----------------------------------------','本记录仅供个人就诊沟通参考，具体用药与光疗安排以医生处方和医嘱为准。')
+   download(`白与光-治疗时间线-${todayStr}.txt`,'\ufeff'+lines.join('\n'))
+   ui.toast('治疗时间线已导出为 .txt',{type:'success',description:'明文文件请妥善保管，勿发进群聊或共享相册',id:'diary-txt-export'})
   }
   const areaGroups=()=>{
    const map=new Map()
@@ -3686,9 +3788,13 @@ const diary=(()=>{
    const mode=b.dataset.dview
    $('#diaryViewChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))
    if($('#diaryChips'))$('#diaryChips').hidden=mode!=='timeline'
+   if($('#diaryFilterBar'))$('#diaryFilterBar').hidden=mode!=='timeline'
+   if($('#diaryFilterFoot'))$('#diaryFilterFoot').hidden=mode!=='timeline'
+   if($('#diaryFilterEmpty')&&mode!=='timeline')$('#diaryFilterEmpty').hidden=true
    $('#timeline').hidden=mode!=='timeline'
    $('#areaSummary').hidden=mode!=='area'
    if(mode==='area')renderAreaSummary()
+   else applyDiaryFilters()
   }
   $('#areaSummary').onclick=async e=>{
    const b=e.target.closest('button');if(!b||s.busy||b.disabled)return

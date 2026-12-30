@@ -737,4 +737,15 @@ button:disabled{opacity:.6;cursor:default}
 @media(max-width:860px){.scene-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.scene-card .badge{display:none}}
 @media(max-width:360px){.scene-grid{grid-template-columns:minmax(0,1fr)}.scene-card{padding:13px 12px}}
+.diary-filter-bar{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;margin:4px 0 10px}
+.diary-filter-bar label{display:block;font-size:13.5px;font-weight:600;color:var(--ink)}
+.diary-filter-bar input[type=search],.diary-filter-bar select{display:block;width:100%;margin-top:6px;font-weight:400;font-size:15px;padding:10px 12px;min-height:44px;background:#fff;border:1px solid #9ab8ab;border-radius:11px}
+.diary-filter-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;font-size:13.5px;color:var(--muted)}
+.diary-filter-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.diary-filter-actions .more{min-height:44px;padding:6px 4px}
+.df-export-btn{min-height:44px;padding:8px 15px;font-size:13.5px}
+.df-export-btn:disabled{opacity:.45;cursor:not-allowed}
+.df-empty{margin:0 0 14px;padding:12px 14px;background:#f5f9f6;border:1px solid var(--hairline);border-radius:10px;font-size:14px;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.df-empty .more{min-height:44px;padding:6px 4px}
+@media(max-width:640px){.diary-filter-bar{grid-template-columns:minmax(0,1fr);gap:10px}.diary-filter-foot{align-items:flex-start;flex-direction:column}.diary-filter-actions{width:100%;justify-content:space-between}.df-export-btn{flex:1}}
 

@@ -520,6 +520,30 @@ const diary=(()=>{
    '本摘要仅供个人复诊沟通参考，具体用药与光疗安排以医生处方和医嘱为准。'
   ].join('\n')
  }
+ function buildAreaText(groups,purpose){
+  const when=ui.todayStr(),isPrint=purpose==='print'
+  const totalItems=groups.reduce((n,g)=>n+g.items.length,0)
+  const totalCost=Math.round(groups.reduce((n,g)=>n+(Number(g.cost)>0?Number(g.cost):0),0)*100)/100
+  const totalPhotos=groups.reduce((n,g)=>n+(g.photoN||0),0)
+  const lines=[
+   `白与光 · 私人部位随访小结（${isPrint?'打印日期':'导出日期'}：${when}）`,
+   isPrint?'说明：本页为本人主动整理打印的未加密明文记录，不含照片原图（带图记录仅标注「（附照片）」，原图仍在加密日记内）。':'说明：本文件为本人主动导出的未加密明文记录，不含照片原图（带图记录仅标注「（附照片）」）。',
+   `共 ${groups.length} 个部位、${totalItems} 条记录`+(totalCost>0?`，累计支出 ¥${totalCost}`:'')+(totalPhotos>0?`，照片 ${totalPhotos} 张（仅存于本机日记内）`:''),
+   '========================================'
+  ]
+  groups.forEach(g=>{
+   lines.push(`【${g.area}】`)
+   lines.push(`共 ${g.items.length} 次记录（${g.first} 至 ${g.last}）`+(g.cost>0?`，累计支出 ¥${g.cost}`:'')+(g.next?`，下次复诊 ${g.next}`:'')+(g.photoN?`，照片 ${g.photoN} 张`:'，暂无照片'))
+   g.items.slice(0,8).forEach(r=>{
+    const nt=(r.note||'').trim().replace(/\s+/g,' ')
+    lines.push(`- ${r.date}｜${r.type}`+(nt?`：${nt.length>120?nt.slice(0,120)+'…':nt}`:'')+(+r.cost>0?`（¥${r.cost}）`:'')+(r.photo?'（附照片）':''))
+   })
+   if(g.items.length>8)lines.push(`（其余 ${g.items.length-8} 条见日记原文）`)
+   lines.push('')
+  })
+  lines.push('----------------------------------------','本记录仅供个人复诊沟通参考，具体用药与光疗安排以医生处方和医嘱为准。')
+  return lines.join('\n')
+ }
  function show(message=''){
   const s=session,{box,entries}=s
   box.onsubmit=null
@@ -705,6 +729,7 @@ const diary=(()=>{
      const rows=costEntries().map(({r})=>r)
      return rows.length?buildCostText(rows,'print',entries.length):`白与光 · 私人治疗费用明细（打印日期：${todayStr}）\n\n还没有填写费用的记录。`
     }
+    if(viewMode==='area')return buildAreaText(areaGroups(),'print')
     const list=sortedFiltered()
     return list.length?buildTimelineText(list,'print',filterSummaryLabel()):`白与光 · 私人治疗时间线（打印日期：${todayStr}）\n\n当前筛选没有可打印的记录。`
    }
@@ -732,13 +757,29 @@ const diary=(()=>{
   const renderAreaSummary=()=>{
    const el=$('#areaSummary');if(!el)return
    const groups=areaGroups()
-   el.innerHTML=groups.map((g,gi)=>{
+   el.innerHTML=`<div class="area-tools"><p class="area-tools-note">按部位聚合全部 ${groups.length} 个部位（仅本机解锁内存统计，不上传）。</p><div class="area-tools-actions"><button type="button" class="btn outline df-print-btn" id="printAreaBtn">打印 / 存为 PDF</button><button type="button" class="btn outline df-export-btn" id="exportAreaTxt">导出部位小结 .txt</button></div></div>`+groups.map((g,gi)=>{
     const latest=g.items[0]
     return `<article class="area-group"><div class="between area-group-head"><h3>${esc(g.area)}</h3><small>${g.items.length} 次记录 · ${esc(g.first)} ～ ${esc(g.last)}</small></div>
     <p class="area-group-meta">${g.cost>0?`<span>累计支出 ¥${esc(g.cost)}</span>`:''}${g.next?`<span>下次复诊 ${esc(g.next)}</span>`:''}<span>${g.photoN?`照片 ${g.photoN} 张`:'暂无照片'}</span></p>
     <p class="area-group-latest"><strong>最近（${esc(latest.date)} · ${esc(latest.type)}）：</strong>${latest.note.trim()?esc(latest.note.trim().slice(0,120)):'无文字备注'}</p>
     <div class="area-group-actions"><button type="button" class="btn outline" data-area-cmp="${gi}" ${g.photoN>=2?'':'disabled'}>对比该部位照片</button><button type="button" class="more" data-area-copy="${gi}">复制部位小结</button></div></article>`
    }).join('')
+   el.querySelector('#printAreaBtn').onclick=()=>{
+    if(s!==session||s.busy)return
+    const paper=document.querySelector('pre#paper')
+    if(paper)paper.textContent=buildAreaText(areaGroups(),'print')
+    window.print()
+   }
+   el.querySelector('#exportAreaTxt').onclick=()=>{
+    if(s!==session||s.busy)return
+    const now=areaGroups()
+    if(!confirm(`即将导出全部 ${now.length} 个部位的随访小结为「未加密」的 .txt 明文文件（不含照片原图）。\n\n文件可能保存在共享下载目录或浏览器下载记录中。确定导出吗？`)){
+     ui.toast('已取消导出，未生成任何文件',{type:'info',id:'area-txt-cancel'})
+     return
+    }
+    download(`白与光-部位随访小结-${todayStr}.txt`,'\ufeff'+buildAreaText(now,'txt'))
+    ui.toast('部位小结已导出为 .txt',{type:'success',description:'明文文件请妥善保管，勿发进群聊或共享相册',id:'area-txt-export'})
+   }
   }
   const costEntries=()=>entries.map((r,i)=>({r,i})).filter(({r})=>Number.isFinite(Number(r.cost))&&Number(r.cost)>0)
   const costGroups=(list,keyFn)=>{

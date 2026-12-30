@@ -803,6 +803,9 @@ button:disabled{opacity:.6;cursor:default}
 .trial-fav-btn{min-height:44px;padding:8px 14px;font-size:13.5px;white-space:nowrap}
 .trial-fav-btn[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
 .trial-fav-btn[aria-pressed=true]:hover{background:var(--green-dark);border-color:var(--green-dark);color:#fff}
+/* v19: Overdue next-visit hint */
+.followup-banner.overdue{background:#f8f4ec;border-style:dashed;border-color:rgba(140,78,20,.35)}
+.followup-banner .nowrap{white-space:nowrap}
 
 </style>
 
@@ -3886,6 +3889,8 @@ const diary=(()=>{
   const upcomingEntry=entries.filter(r=>r.next&&r.next>=todayStr).sort((a,b)=>a.next.localeCompare(b.next))[0]
   const upcoming=upcomingEntry?.next
   const daysLeft=upcoming?Math.round((new Date(upcoming+'T00:00:00')-new Date(todayStr+'T00:00:00'))/86400000):null
+  const overdueEntry=!upcoming?entries.filter(r=>r.next&&r.next<todayStr).sort((a,b)=>b.next.localeCompare(a.next))[0]:null
+  const overdueDays=overdueEntry?Math.round((new Date(todayStr+'T00:00:00')-new Date(overdueEntry.next+'T00:00:00'))/86400000):null
   const photoCount=entries.filter(r=>r.photo).length
   box.innerHTML=`<div class="between"><h2>我的时间线</h2><button id="lock" class="btn outline">立即锁定</button></div>
   <div class="kpi-strip" style="grid-template-columns:repeat(2,1fr)">
@@ -3893,6 +3898,7 @@ const diary=(()=>{
    <div class="kpi-card"><small>已填写费用合计</small><span class="kpi-val" id="diaryCost">¥0.00</span></div>
   </div>
   ${upcoming?`<div class="followup-banner"><div><strong>📅 下次复诊：${esc(upcoming)}</strong> <span>${daysLeft===0?'就在今天，别忘带就诊清单':'还有 '+daysLeft+' 天'}</span></div><button type="button" class="toggle-all" id="exportNextIcs">加入日历 .ics</button></div>`:''}
+  ${!upcoming&&overdueEntry?`<div class="followup-banner overdue" id="overdueBanner"><div><strong>📅 上次填写的复诊日期：<span class="nowrap">${esc(overdueEntry.next)}</span></strong> <span>已过去 ${overdueDays} 天 · 如果已经复诊，记一笔新的「复诊」并填写下次复诊日期，这里会自动更新</span></div></div>`:''}
   <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button>${photoCount>=2?'<button type="button" class="btn outline" id="comparePhotos">对比两张照片</button>':''}${entries.length?'<button type="button" class="btn outline" id="openPrepCard">复诊备战单</button>':''}<button id="archive" class="more">导出加密备份</button></div>
   <p class="backup-hint" id="backupHint" ${s.dirty?'':'hidden'}>💾 本次有尚未导出备份的新改动；换手机、换浏览器或清理数据前请先导出加密备份。</p>
   <p role="status">${message}</p><div id="pendingArchiveSlot"></div><div id="visitPrepSlot"></div><div id="editor"></div>
@@ -3902,7 +3908,7 @@ const diary=(()=>{
   <div class="diary-filter-foot" id="diaryFilterFoot"><span id="diaryFilterCount" role="status">共 ${entries.length} 条记录</span><div class="diary-filter-actions"><button type="button" class="more" id="clearDiaryFilters" hidden>清除筛选</button><button type="button" class="btn outline df-print-btn" id="printDiaryBtn">打印 / 存为 PDF</button><button type="button" class="btn outline df-export-btn" id="exportPlainTxt">导出当前显示记录 .txt</button></div></div>
   <p class="df-empty" id="diaryFilterEmpty" hidden>没有符合当前筛选条件的记录。<button type="button" class="more" id="emptyResetFilters">清除筛选条件</button></p>`:''}
   <div id="timeline">${entries.map((r,i)=>`<article class="entry" data-etype="${esc(r.type)}"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
-  <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?'复诊日期 '+esc(r.next):''}</p>
+  <p>${r.cost?'¥'+esc(r.cost):''}　${r.next?`复诊日期 ${esc(r.next)}${r.next<todayStr?'（已过）':''}`:''}</p>
   <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button>${r.next?`　<button type="button" data-ics="${i}">日历提醒</button>`:''}</div>
   ${r.photo?`<a href="#" data-zoom="${i}"><img alt="放大查看本次记录照片" src="${esc(r.photo)}"></a>`:''}</article>`).join('')||'<p>尚无记录。可以从第一次发现白斑或最近一次复诊开始。</p>'}</div>
   <div id="areaSummary" hidden></div>
@@ -3931,7 +3937,7 @@ const diary=(()=>{
    const recent=lastReview?entries.filter(r=>r.date>lastReview.date):entries.slice(0,8)
    const areas=[...new Set(recent.map(r=>r.area).filter(Boolean))].slice(0,6)
    const cost=Math.round(recent.reduce((n,r)=>n+(Number(r.cost)>0?Number(r.cost):0),0)*100)/100
-   const lines=[nextDate?`下次复诊：${nextDate}`:'下次复诊：待与医生确认（可在日记记录里填写「下次复诊」日期）',`整理日期：${todayStr}`]
+   const lines=[nextDate?`下次复诊：${nextDate}`:(overdueEntry?`下次复诊：待确认（上次填写的 ${overdueEntry.next} 已过去 ${overdueDays} 天，如已复诊请更新）`:'下次复诊：待与医生确认（可在日记记录里填写「下次复诊」日期）'),`整理日期：${todayStr}`]
    if(lastReview){
     const sinceDays=Math.round((new Date(todayStr+'T00:00:00')-new Date(lastReview.date+'T00:00:00'))/86400000)
     const ago=sinceDays>=0?(sinceDays===0?'今天':'距今 '+sinceDays+' 天'):''

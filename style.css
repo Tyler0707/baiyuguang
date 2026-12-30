@@ -795,4 +795,7 @@ button:disabled{opacity:.6;cursor:default}
 .trial-fav-btn{min-height:44px;padding:8px 14px;font-size:13.5px;white-space:nowrap}
 .trial-fav-btn[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
 .trial-fav-btn[aria-pressed=true]:hover{background:var(--green-dark);border-color:var(--green-dark);color:#fff}
+/* v19: Overdue next-visit hint */
+.followup-banner.overdue{background:#f8f4ec;border-style:dashed;border-color:rgba(140,78,20,.35)}
+.followup-banner .nowrap{white-space:nowrap}
 

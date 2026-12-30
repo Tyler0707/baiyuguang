@@ -36,6 +36,7 @@ const answers={}
 const briefTrends=['稳定，没明显变化','缓慢变大或变白','明显扩散','说不清楚']
 const briefLimits={since:40,area:60,trend:20,treat:100}
 const VISIT_KEY='baiyuguang-visit-draft-v1'
+const ARCHIVE_KEY='baiyuguang-pending-archive-v1'
 const questions=[...prompts,...options.map(o=>o[5])]
 function loadVisitDraft(){
  try{
@@ -184,10 +185,11 @@ function visit(){
  <h3 class="sub"><label for="note">补充记录</label></h3><p class="picker-note">已解锁日记？可以在<a href="#diary">私人日记</a>里把近期记录整理成摘要带入这里。</p><textarea id="note" maxlength="2000" autocomplete="off" placeholder="例如首次发现的时间、近期变化、用过的药和自己的顾虑。不必填写姓名和联系方式。"></textarea>
  <p>导出文件为明文，请妥善保管。共用设备上请留意下载记录。</p>
  <div class="actions"><button class="btn" id="copyList">一键复制清单</button><button class="btn outline" id="save">导出清单 .txt</button><button id="print" class="btn outline">打印清单</button><button id="reset">清空</button></div><p id="status" role="status"></p>
- <div class="next-card" id="visitNextCard"><div class="between"><h3>下次复诊日历提醒</h3><small class="badge badge-recruiting">无需解锁日记</small></div>
- <p class="picker-note">医生约了复诊日期？选好后下载 .ics 日历文件，用手机或电脑自带日历打开即可，含提前一天提醒。日期与备注仅在当前标签页暂存。</p>
+ <div class="next-card" id="visitNextCard"><div class="between"><h3>复诊日历提醒与小结归档</h3><small class="badge badge-recruiting">本地运行</small></div>
+ <p class="picker-note">医生约了复诊日期？下载 .ics 日历文件用手机或电脑自带日历打开，含提前一天提醒（无需解锁日记）。想把本次速览和医生答复留到下次复诊对照？可归档到本机加密日记。</p>
  <div class="next-grid"><label>复诊日期<input type="date" id="visitNextDate" value="${esc(visitNext.date)}"></label><label>备注（选填）<input type="text" id="visitNextLabel" maxlength="40" autocomplete="off" placeholder="例如：左手照光复诊" value="${esc(visitNext.label)}"></label></div>
- <div class="actions" style="margin-top:10px"><button type="button" class="btn outline" id="visitNextIcs">下载复诊日历 .ics</button></div></div>
+ <div class="actions" style="margin-top:10px"><button type="button" class="btn outline" id="visitNextIcs">下载复诊日历 .ics</button><button type="button" class="btn" id="archiveVisitBtn">存入加密日记</button></div>
+ <p class="archive-hint-note">归档需跳转到私人日记解锁并二次确认后才会写入，保存为「复诊」类型文字记录，不含照片。</p></div>
  ${cite('mayo')}</section><pre id="paper"></pre>`
 }
 function output(){
@@ -222,6 +224,21 @@ function bringDiaryToVisit(text,nextDate){
  if(location.hash==='#visit')render()
  else location.hash='visit'
  setTimeout(()=>ui.toast('日记复诊摘要已带入',{type:'success',description:'已放入就诊清单的补充记录，日记已自动锁定'}),120)
+}
+function buildVisitArchive(){
+ const parts=[]
+ if(briefHasContent())parts.push('病情速览：'+briefSentence())
+ const qa=[...orderedIds().map(id=>({q:questions[id],a:(answers[String(id)]||'').replace(/\s+/g,' ').trim()})),...customQuestions.map((q,k)=>({q,a:(answers['c'+k]||'').replace(/\s+/g,' ').trim()}))]
+ if(qa.length)parts.push('就诊问答：\n'+qa.map((it,n)=>`${n+1}. ${it.q}\n   医生答复：${it.a||'（未记录）'}`).join('\n'))
+ if(note.trim())parts.push('补充记录：'+note.trim())
+ if(visitNext.date&&ui.isValidYmd(visitNext.date))parts.push('下次复诊日期：'+visitNext.date)
+ if(!parts.length)return null
+ return {
+  area:(brief.area.trim()||'门诊复诊').slice(0,60),
+  note:('【就诊小结归档】\n'+parts.join('\n\n')).replace(/\u0000/g,'').slice(0,4000),
+  next:ui.isValidYmd(visitNext.date)?visitNext.date:'',
+  savedAt:ui.todayStr()
+ }
 }
 function resourcePage(){
  return pagehead('resources','筛选感兴趣的内容，点标题在新窗口打开原始资料。各机构的服务地区和资格以其公告为准。')+
@@ -546,7 +563,15 @@ document.addEventListener('click',e=>{
   document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',b===btn))
   document.querySelectorAll('.news').forEach((el,i)=>el.hidden=![true,i===0||i===2,i===1,i>2][+btn.dataset.filter])
  }
- if(btn.id==='reset'&&confirm('清空病情速览、已选问题、自定义问题和补充记录？')){selected.clear();note='';customQuestions=[];qOrder=[];brief=emptyBrief();for(const k of Object.keys(answers))delete answers[k];visitNext={date:'',label:''};try{sessionStorage.removeItem(VISIT_KEY)}catch{};render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
+ if(btn.id==='archiveVisitBtn'){
+  const arch=buildVisitArchive()
+  if(!arch){if($('#status'))$('#status').textContent='请先填写病情速览、勾选问题或补充记录后再归档。';ui.toast('还没有可归档的内容',{type:'info',id:'visit-archive'});return}
+  if(!confirm('将把本次病情速览、医生答复、补充记录'+(arch.next?`和复诊日期 ${arch.next}`:'')+'整理为一条「复诊」文字记录。\n\n接下来跳转到私人日记，需你解锁并再次确认后才会加密写入本机（不含照片）。现在继续吗？'))return
+  try{sessionStorage.setItem(ARCHIVE_KEY,JSON.stringify(arch))}catch{}
+  if(location.hash==='#diary')diary.init()
+  else location.hash='diary'
+ }
+ if(btn.id==='reset'&&confirm('清空病情速览、已选问题、自定义问题和补充记录？')){selected.clear();note='';customQuestions=[];qOrder=[];brief=emptyBrief();for(const k of Object.keys(answers))delete answers[k];visitNext={date:'',label:''};try{sessionStorage.removeItem(VISIT_KEY);sessionStorage.removeItem(ARCHIVE_KEY)}catch{};render();ui.toast('已清空就诊清单',{type:'info',duration:2200})}
  if(btn.id==='print'&&output()){$('#paper').textContent=output();window.print()}
  if(btn.id==='save'&&output()){
   const link=document.createElement('a')

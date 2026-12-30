@@ -26,6 +26,7 @@ Use this skill whenever creating or modifying any HTML, CSS, or UI JavaScript in
 - **Local calendar dates & `.ics`**: Use `ui.todayStr()` instead of `new Date().toISOString().slice(0,10)` for default dates, `max` attributes, countdowns, and filenames so UTC+8 early mornings (00:00–08:00) do not shift to yesterday. For `.ics` all-day events, always go through `ui.buildIcs` / `ui.downloadIcs` (`ui.isValidYmd` round-trip check rejects Feb 31, `DTEND` is exclusive next day via `Date.UTC`, `\ ; ,` newlines escaped, lines folded at ≤73 UTF-8 bytes, `VALARM` `-P1D`). Never paste backticks inside JS template literals (use plain `.ics` text).
 - **Visit priority list markup**: Each item is `<li class="pq-entry">` wrapping `<div class="pq-item">` (which keeps only `.pq-num`, `.pq-text`, `.pq-ops`, `.pq-del` unchanged for tests) plus a sibling `.pq-ans-line` holding `[data-answer-for]` text input outside `.q`. Custom class `pq-custom` goes on the `<li>` only (never nested on inner `.pq-item`). On input, save state without re-rendering `#priorityBox` so focus stays; on mobile (≤740px) `.pq-ans-line` stacks tag above a full-width 44px input. In diary area-summary view, wrap meta phrases like `照片 N 张` in `white-space:nowrap` spans so they never split mid-phrase.
 - **Offline guarantee**: Never load remote fonts, icons, or CDN scripts on page load. Keep everything self-contained so `build.cjs` produces a 100% offline `白与光.html`.
+- **Encrypted diary archive safety**: Writing anything into IndexedDB must only happen via `save(s, items)` after explicit user confirmation in an unlocked session (never silently on unlock, route change, or banner render). Stored entries must contain exactly string fields `date,type,note,cost,next,area,photo` with `photo:''` (or a `data:image/jpeg;base64,` URL) and numeric-compatible `cost` so `unseal` passes on next unlock; `note` ≤4000 chars. Verify non-writes in tests by comparing raw IndexedDB `body` ciphertext before and after.
 
 ## Step 3: Build & Functional Regression
 Run inside `vitiligo-guide`:
@@ -41,12 +42,14 @@ node check-v5.cjs
 $env:GUIDE_FILE="白与光.html"; node check-v5.cjs; Remove-Item Env:GUIDE_FILE
 node check-v6.cjs
 $env:GUIDE_FILE="白与光.html"; node check-v6.cjs; Remove-Item Env:GUIDE_FILE
+node check-v7.cjs
+$env:GUIDE_FILE="白与光.html"; node check-v7.cjs; Remove-Item Env:GUIDE_FILE
 ```
 All viewport checks and interactive flows must pass with zero console errors, zero page errors, and zero unintended network requests.
 
 ## Step 4: Rendered Screenshot Visual Audit (Mandatory)
 1. Capture rendered screenshots of key pages (`home`, `treatment`, `trials`, `diary`, `map`) at both **desktop (`1440×900`)** and **mobile (`390×844`)** using Playwright into the scratch/temp directory.
-2. Also capture interactive states: `#search[open]` (empty and typed query), `.brief-card` (filled brief preview), `.pq-entry` with filled `.pq-ans-input` answers, `#visitNextCard`, `.vault-settings[open]`, `#lastAreaRef` hint in `#entryForm`, `#areaSummary .area-group` cards, and all three `#photoCompare` modes (`.cmp-stage.overlay`, `.cmp-stage.fade`, `.cmp-stage.side`) with `#cmpAreaFilter`, plus hovered active `.chips` buttons.
+2. Also capture interactive states: `#search[open]` (empty and typed query), `.brief-card` (filled brief preview), `.pq-entry` with filled `.pq-ans-input` answers, `#visitNextCard`, `.vault-settings[open]`, `#lastAreaRef` hint in `#entryForm`, `#areaSummary .area-group` cards, `.archive-banner` (pending archive confirm prompt), and all three `#photoCompare` modes (`.cmp-stage.overlay`, `.cmp-stage.fade`, `.cmp-stage.side`) with `#cmpAreaFilter`, plus hovered active `.chips` buttons.
 3. Inspect the screenshots directly using `Read` and check:
    - **Alignment**: Header items, cards, comparison columns, KPI cards, and badges align cleanly on their grid tracks.
    - **Whitespace & Breathing Room**: Generous margins around headings, sections, and cards; no cramped text or touching borders.

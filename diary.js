@@ -285,6 +285,21 @@ const diary=(()=>{
   for(const k of ['date','type','cost','next','area','note'])if(String(f.elements[k].value)!==String(f._initial[k]))return true
   return !!(f.elements.photo?.files?.length||f.elements.photo?._droppedFile)
  }
+ const ARCHIVE_KEY='baiyuguang-pending-archive-v1'
+ function pendingArchive(){
+  try{
+   const raw=sessionStorage.getItem(ARCHIVE_KEY)
+   if(!raw)return null
+   const d=JSON.parse(raw)
+   if(!d||typeof d.note!=='string'||!d.note.trim())return null
+   return {
+    area:(typeof d.area==='string'&&d.area.trim()?d.area.trim():'门诊复诊').slice(0,60),
+    note:d.note.replace(/\u0000/g,'').slice(0,4000),
+    next:ui.isValidYmd(d.next)?d.next:'',
+    savedAt:ui.isValidYmd(d.savedAt)?d.savedAt:''
+   }
+  }catch{return null}
+ }
  function show(message=''){
   const s=session,{box,entries}=s
   box.onsubmit=null
@@ -302,7 +317,7 @@ const diary=(()=>{
   ${upcoming?`<div class="followup-banner"><div><strong>📅 下次复诊：${esc(upcoming)}</strong> <span>${daysLeft===0?'就在今天，别忘带就诊清单':'还有 '+daysLeft+' 天'}</span></div><button type="button" class="toggle-all" id="exportNextIcs">加入日历 .ics</button></div>`:''}
   <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button>${photoCount>=2?'<button type="button" class="btn outline" id="comparePhotos">对比两张照片</button>':''}<button id="archive" class="more">导出加密备份</button></div>
   <p class="backup-hint" id="backupHint" ${s.dirty?'':'hidden'}>💾 本次有尚未导出备份的新改动；换手机、换浏览器或清理数据前请先导出加密备份。</p>
-  <p role="status">${message}</p><div id="editor"></div>
+  <p role="status">${message}</p><div id="pendingArchiveSlot"></div><div id="editor"></div>
   ${entries.length?`<div class="chips diary-view-chips" id="diaryViewChips" style="margin:14px 0 8px"><button type="button" data-dview="timeline" aria-pressed="true">时间线</button><button type="button" data-dview="area" aria-pressed="false">按部位汇总</button></div>`:''}
   ${entries.length?`<div class="chips" id="diaryChips" style="margin:4px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
   <div id="timeline">${entries.map((r,i)=>`<article class="entry" data-etype="${esc(r.type)}"><div><small>${esc(r.date)}　${esc(r.type)}</small><h3>${esc(r.area)}</h3><p class="personal">${esc(r.note)}</p>
@@ -423,19 +438,47 @@ const diary=(()=>{
    if(t.dataset.ics)exportIcs(entries[+t.dataset.ics].next,entries[+t.dataset.ics].area)
    if(t.dataset.remove&&confirm('删除这条记录及其照片？'))save(s,entries.filter((_,i)=>i!==+t.dataset.remove))
   }
+  const renderPendingArchive=()=>{
+   const slot=$('#pendingArchiveSlot');if(!slot||s!==session)return
+   const p=pendingArchive()
+   if(!p){slot.innerHTML='';return}
+   slot.innerHTML=`<div class="archive-banner" role="region" aria-label="待归档的就诊小结"><div class="archive-banner-text"><strong>有一份待归档的就诊清单小结</strong><small>${p.savedAt?`整理于 ${esc(p.savedAt)} · `:''}部位：${esc(p.area)} · 将保存为「复诊」记录${p.next?` · 下次复诊 ${esc(p.next)}`:''}（不含照片）</small></div><div class="archive-banner-actions"><button type="button" class="btn" id="confirmArchiveBtn">确认写入加密日记</button><button type="button" class="more" id="dismissArchiveBtn">丢弃</button></div></div>`
+   slot.querySelector('#dismissArchiveBtn').onclick=()=>{
+    if(s.busy)return
+    try{sessionStorage.removeItem(ARCHIVE_KEY)}catch{}
+    renderPendingArchive()
+    ui.toast('已丢弃待归档小结',{type:'info',description:'未写入加密日记',id:'archive-dismiss'})
+   }
+   slot.querySelector('#confirmArchiveBtn').onclick=async e=>{
+    if(s!==session||s.busy)return
+    const btn=e.currentTarget,disBtn=slot.querySelector('#dismissArchiveBtn')
+    btn.disabled=true;disBtn.disabled=true;btn.textContent='正在加密写入…'
+    const entry={date:ui.todayStr(),type:'复诊',area:p.area,note:p.note,cost:'',next:p.next,photo:''}
+    const ok=await save(s,[entry,...s.entries])
+    if(ok){
+     try{sessionStorage.removeItem(ARCHIVE_KEY)}catch{}
+     if(s===session){
+      const slotNow=$('#pendingArchiveSlot');if(slotNow)slotNow.innerHTML=''
+      ui.toast('就诊小结已加密归档',{type:'success',description:'已写入「复诊」类型记录，建议顺手导出一份加密备份',id:'archive-done'})
+     }
+    }else if(s===session){renderPendingArchive()}
+   }
+  }
+  renderPendingArchive()
  }
  async function save(s,items){
-  if(s!==session||s.busy)return
+  if(s!==session||s.busy)return false
   s.busy=true
   try{
    items.sort((a,b)=>b.date.localeCompare(a.date))
    const next=await seal(s.key,s.v.salt,items)
-   if(s!==session)return
+   if(s!==session)return false
    await record(s.v,next)
-   if(s!==session)return
+   if(s!==session)return false
    s.v=next;s.entries=items;s.dirty=true;show('已加密保存。')
    ui.toast('已加密保存',{type:'success',duration:2400,id:'diary-save'})
-  }catch(err){if(s===session){const warn=$('#warning');warn.textContent='未保存。'+err.message;warn.scrollIntoView()}}
+   return true
+  }catch(err){if(s===session){const warn=$('#warning');if(warn){warn.textContent='未保存。'+err.message;warn.scrollIntoView()}}return false}
   finally{s.busy=false}
  }
  function editor(i){
@@ -450,6 +493,7 @@ const diary=(()=>{
   <p class="last-area-ref" id="lastAreaRef" hidden></p>
   <label>变化、治疗经过或医生嘱咐<textarea name="note" maxlength="4000" placeholder="例如：照光第 4 周，白斑边缘有少量色素点；医生嘱咐…"></textarea></label>
   <div class="dropzone" id="photoZone"><label style="margin:0">照片（可选，支持拖拽，最长边压缩到 1400 像素）<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="dz-meta">支持 JPEG、PNG 或 WebP（12 MB 以内），仅本地加密保存</div><div class="dz-preview" hidden></div></div>
+  <p class="photo-guide-tip">拍照小抄：尽量固定时间、同一光源（如固定的窗边自然光）和相近距离角度拍摄，手掌或手机位置可作参照，擦干表面药膏后再拍。条件越一致，「滑动分界」与「渐变融合」越容易看出真实变化。</p>
   ${r?.photo?'<label><input type="checkbox" name="drop"> 移除原照片</label>':''}
   <div class="actions"><button type="submit" class="btn">加密保存</button><button type="button" id="dismiss">取消</button></div><p role="alert" id="formError"></p></form>`
   const f=$('#entryForm')

@@ -144,9 +144,28 @@ const url = require('node:url')
     const prepText3 = await p.innerText('#prepPreview')
     assert(prepText3.includes('医生说恢复不错，继续观察') && !prepText3.includes('上次未记录答复的问题'), 'plain review note never shows an unanswered block')
 
+    // ---------- 3b. Archive whose first section is 医嘱速记 (no 病情速览) still digests the advice ----------
+    const archive3 = [
+      '【就诊小结归档】',
+      '医嘱速记：光疗每周两次，注意保湿',
+      '',
+      '就诊问答：',
+      '1. 能晒太阳吗？',
+      '   医生答复：避免暴晒'
+    ].join('\n')
+    await addEntry({ type: '复诊', area: '面部', date: '2026-12-31', note: archive3 })
+    const body4 = await readVaultBody()
+    await p.click('#openPrepCard')
+    await p.waitForSelector('#visitPrepCard')
+    const prepText4 = await p.innerText('#prepPreview')
+    assert(prepText4.includes('上次医嘱参考（2026-12-31'), 'newest review used')
+    assert(prepText4.includes('继续他克莫司') === false && prepText4.includes('光疗每周两次，注意保湿'), '医嘱速记 as the first archive section is digested: ' + prepText4)
+    assert(!prepText4.includes('摘自上次就诊问答'), 'advice digest takes priority over answers when 医嘱速记 present')
+    assert(!prepText4.includes('上次未记录答复的问题'), 'all-answered archive has no unanswered block')
+
     // ---------- 4. Vault identical & close card ----------
     await p.click('#closePrepCard')
-    assert.equal(await readVaultBody(), body3, 'prep digest generation / print never rewrites vault')
+    assert.equal(await readVaultBody(), body4, 'prep digest generation / print never rewrites vault')
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'desktop no horizontal overflow with unanswered block')
 
     assert.deepEqual(errors, [], 'no page errors / console errors: ' + errors.join(' | '))

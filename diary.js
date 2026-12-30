@@ -407,7 +407,7 @@ const diary=(()=>{
   if(!raw)return '（上次未写医嘱文字）'
   const flat=s=>String(s||'').replace(/\s+/g,' ').trim()
   const clip=(s,n)=>{const t=flat(s);return t.length>n?t.slice(0,n)+'…':t}
-  const m=raw.match(/(?:^|\n\n)医嘱速记：([\s\S]*?)(?=\n\n(?:病情速览|就诊问答|补充记录|下次复诊日期)：|$)/)
+  const m=raw.match(/(?:^|\n)医嘱速记：([\s\S]*?)(?=\n\n(?:病情速览|就诊问答|补充记录|下次复诊日期)：|$)/)
   if(m&&flat(m[1]))return clip(m[1],220)
   if(raw.includes('【就诊小结归档】')||raw.includes('就诊问答：')){
    const answersFound=[...raw.matchAll(/医生答复：([^\n]+)/g)].map(x=>flat(x[1])).filter(a=>a&&a!=='（未记录）')

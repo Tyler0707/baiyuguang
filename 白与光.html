@@ -758,6 +758,31 @@ button:disabled{opacity:.6;cursor:default}
 .df-empty{margin:0 0 14px;padding:12px 14px;background:#f5f9f6;border:1px solid var(--hairline);border-radius:10px;font-size:14px;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .df-empty .more{min-height:44px;padding:6px 4px}
 @media(max-width:640px){.diary-filter-bar{grid-template-columns:minmax(0,1fr);gap:10px}.diary-filter-foot{align-items:flex-start;flex-direction:column}.diary-filter-actions{width:100%;justify-content:flex-start;gap:8px 10px}.df-print-btn,.df-export-btn{flex:0 0 auto;white-space:nowrap}}
+/* v13: Diary cost summary view */
+.cost-empty{margin:0 0 14px;padding:14px 16px;background:#f5f9f6;border:1px solid var(--hairline);border-radius:10px;font-size:14px;color:var(--ink);line-height:1.7}
+.cost-note{margin:0 0 14px;font-size:13.5px;color:var(--muted);line-height:1.65}
+.cost-bars{display:grid;gap:8px;margin:4px 0 16px}
+.cost-bar-row{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:10px;font-size:13.5px}
+.cost-bar-label{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.cost-bar-track{display:block;height:10px;border-radius:999px;background:#e8f0ea;overflow:hidden}
+.cost-bar-track i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--green),#5aa88c)}
+.cost-bar-val{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cost-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.cost-group{background:#fff;border:1px solid var(--hairline);border-radius:12px;padding:12px 14px;min-width:0}
+.cost-group h3.sub{margin:0 0 8px}
+.cost-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.cost-list li{display:flex;align-items:baseline;gap:8px;font-size:13.5px;color:var(--ink)}
+.cost-list li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.cost-list li small{color:var(--muted);font-size:12px;white-space:nowrap}
+.cost-list li b{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--green-dark)}
+.cost-actions{display:flex;flex-wrap:wrap;gap:8px 10px;margin:4px 0 16px}
+.cost-rows{display:grid;gap:8px}
+.cost-row{background:#fff;border:1px solid var(--hairline);border-radius:12px;padding:10px 14px}
+.cost-row-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13.5px}
+.cost-row-top small{color:var(--muted);font-size:12.5px;flex:1;min-width:0;overflow-wrap:anywhere}
+.cost-row-top b{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--green-dark)}
+.cost-row p{margin:4px 0 0;font-size:13.5px;line-height:1.6;color:var(--ink);overflow-wrap:anywhere;white-space:pre-line}
+@media(max-width:520px){.cost-split{grid-template-columns:minmax(0,1fr)}.cost-bar-row{grid-template-columns:64px minmax(0,1fr) auto;gap:8px}}
 
 </style>
 
@@ -3616,6 +3641,47 @@ const diary=(()=>{
   lines.push('----------------------------------------','本记录仅供个人就诊沟通参考，具体用药与光疗安排以医生处方和医嘱为准。')
   return lines.join('\n')
  }
+ function buildCostText(rs,purpose,totalCount){
+  const when=ui.todayStr(),isPrint=purpose==='print'
+  const round=n=>Math.round(n*100)/100
+  const sorted=rs.filter(r=>Number(r.cost)>0&&Number.isFinite(Number(r.cost))).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)))
+  const total=round(sorted.reduce((n,r)=>n+Number(r.cost),0))
+  const group=keyFn=>{
+   const map=new Map()
+   sorted.forEach(r=>{
+    const k=keyFn(r),g=map.get(k)||{key:k,sum:0,n:0}
+    g.sum+=Number(r.cost);g.n++;map.set(k,g)
+   })
+   return [...map.values()].map(g=>({...g,sum:round(g.sum)})).sort((a,b)=>b.sum-a.sum||b.n-a.n||a.key.localeCompare(b.key))
+  }
+  const months=group(r=>String(r.date||'').slice(0,7)||'未知月份').sort((a,b)=>b.key.localeCompare(a.key))
+  const types=group(r=>r.type||'未填类型')
+  const areas=group(r=>String(r.area||'').trim()||'未填部位')
+  const lines=[
+   `白与光 · 私人治疗费用明细（${isPrint?'打印日期':'导出日期'}：${when}）`,
+   isPrint?'说明：本页为本人主动整理打印的未加密明文记录，不含照片。':'说明：本文件为本人主动导出的未加密明文记录，不含照片。',
+   `共 ${sorted.length} 条含费用记录，费用合计 ¥${total}`+(totalCount>sorted.length?`（另有 ${totalCount-sorted.length} 条记录未填写费用，不计入统计）`:''),
+   '========================================',
+   '【按月汇总】'
+  ]
+  months.forEach(g=>lines.push(`${g.key}　¥${g.sum}（${g.n} 条）`))
+  lines.push('【按类型汇总】')
+  types.forEach(g=>lines.push(`${g.key}　¥${g.sum}（${g.n} 条）`))
+  lines.push('【按部位汇总】')
+  areas.forEach(g=>lines.push(`${g.key}　¥${g.sum}（${g.n} 条）`))
+  lines.push('----------------------------------------','【费用明细】（按日期升序）')
+  sorted.forEach((r,i)=>{
+   lines.push(`${i+1}. ${r.date}｜${r.type}｜${r.area||'未填部位'}｜¥${round(Number(r.cost))}`)
+   if((r.note||'').trim())lines.push('   '+r.note.trim().split(/\r?\n/).map(l=>l.trim()).filter(Boolean).join('\n   '))
+  })
+  lines.push('----------------------------------------','本记录仅供个人费用整理参考，具体收费与报销以医院收费票据和当地医保政策为准。')
+  return lines.join('\n')
+ }
+ function buildCostCsv(rs){
+  const cell=v=>{const s=String(v==null?'':v).replace(/\s*\r?\n\s*/g,' ');return /[",]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+  const rows=rs.filter(r=>Number(r.cost)>0&&Number.isFinite(Number(r.cost))).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(r=>[r.date,r.type,r.area||'',Math.round(Number(r.cost)*100)/100,(r.note||'').trim()].map(cell).join(','))
+  return ['日期,类型,部位,费用,备注',...rows].join('\n')
+ }
  function show(message=''){
   const s=session,{box,entries}=s
   box.onsubmit=null
@@ -3634,7 +3700,7 @@ const diary=(()=>{
   <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button>${photoCount>=2?'<button type="button" class="btn outline" id="comparePhotos">对比两张照片</button>':''}${entries.length?'<button type="button" class="btn outline" id="openPrepCard">复诊备战单</button>':''}<button id="archive" class="more">导出加密备份</button></div>
   <p class="backup-hint" id="backupHint" ${s.dirty?'':'hidden'}>💾 本次有尚未导出备份的新改动；换手机、换浏览器或清理数据前请先导出加密备份。</p>
   <p role="status">${message}</p><div id="pendingArchiveSlot"></div><div id="visitPrepSlot"></div><div id="editor"></div>
-  ${entries.length?`<div class="chips diary-view-chips" id="diaryViewChips" style="margin:14px 0 8px"><button type="button" data-dview="timeline" aria-pressed="true">时间线</button><button type="button" data-dview="area" aria-pressed="false">按部位汇总</button></div>`:''}
+  ${entries.length?`<div class="chips diary-view-chips" id="diaryViewChips" style="margin:14px 0 8px"><button type="button" data-dview="timeline" aria-pressed="true">时间线</button><button type="button" data-dview="area" aria-pressed="false">按部位汇总</button><button type="button" data-dview="cost" aria-pressed="false">费用统计</button></div>`:''}
   ${entries.length?`<div class="chips" id="diaryChips" style="margin:4px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
   ${entries.length?`<div class="diary-filter-bar" id="diaryFilterBar"><label class="df-search"><span>搜索部位或内容</span><input type="search" id="diarySearchInput" maxlength="60" autocomplete="off" placeholder="例如：光疗、发红、左手…"></label><label class="df-range"><span>时间范围</span><select id="diaryRangeSelect"><option value="all">全部时间</option><option value="sinceReview">上次复诊之后</option><option value="30">近 30 天</option><option value="90">近 90 天</option><option value="180">近 180 天</option></select></label></div>
   <div class="diary-filter-foot" id="diaryFilterFoot"><span id="diaryFilterCount" role="status">共 ${entries.length} 条记录</span><div class="diary-filter-actions"><button type="button" class="more" id="clearDiaryFilters" hidden>清除筛选</button><button type="button" class="btn outline df-print-btn" id="printDiaryBtn">打印 / 存为 PDF</button><button type="button" class="btn outline df-export-btn" id="exportPlainTxt">导出当前显示记录 .txt</button></div></div>
@@ -3644,6 +3710,7 @@ const diary=(()=>{
   <button data-edit="${i}">编辑</button>　<button data-remove="${i}">删除</button>${r.next?`　<button type="button" data-ics="${i}">日历提醒</button>`:''}</div>
   ${r.photo?`<a href="#" data-zoom="${i}"><img alt="放大查看本次记录照片" src="${esc(r.photo)}"></a>`:''}</article>`).join('')||'<p>尚无记录。可以从第一次发现白斑或最近一次复诊开始。</p>'}</div>
   <div id="areaSummary" hidden></div>
+  <div id="costSummary" hidden></div>
   <details class="vault-settings"><summary>修改密码 · 带入就诊清单</summary>
    <form id="changePwForm" autocomplete="off"><h3>修改日记密码</h3><p class="form-note">验证当前解锁状态后，用新密码和盐重新加密全部记录。修改后旧密码失效，旧备份仍需旧密码打开。</p>
    <label>新密码（至少 12 个字符）<div class="pw-wrap"><input type="password" id="newPw" minlength="12" maxlength="256" required autocomplete="new-password"><span role="button" tabindex="0" class="pw-toggle" data-pw-toggle="newPw">显示</span></div></label>
@@ -3690,7 +3757,7 @@ const diary=(()=>{
     bringDiaryToVisit(text,nextDate)
    }
   }
-  let filterType='全部',filterQ='',filterRange='all'
+  let filterType='全部',filterQ='',filterRange='all',viewMode='timeline'
   const reviewDates=entries.filter(r=>r.type==='复诊'&&ui.isValidYmd(r.date)).map(r=>r.date).sort()
   const lastReviewDate=reviewDates.length?reviewDates[reviewDates.length-1]:''
   const rangeCutoff=()=>{
@@ -3774,6 +3841,10 @@ const diary=(()=>{
    let paper=document.querySelector('pre#paper')
    if(!paper){paper=document.createElement('pre');paper.id='paper';paper.dataset.diaryPaper='1';$('#main').appendChild(paper)}
    window.__diaryPaperText=()=>{
+    if(viewMode==='cost'){
+     const rows=costEntries().map(({r})=>r)
+     return rows.length?buildCostText(rows,'print',entries.length):`白与光 · 私人治疗费用明细（打印日期：${todayStr}）\n\n还没有填写费用的记录。`
+    }
     const list=sortedFiltered()
     return list.length?buildTimelineText(list,'print',filterSummaryLabel()):`白与光 · 私人治疗时间线（打印日期：${todayStr}）\n\n当前筛选没有可打印的记录。`
    }
@@ -3809,9 +3880,68 @@ const diary=(()=>{
     <div class="area-group-actions"><button type="button" class="btn outline" data-area-cmp="${gi}" ${g.photoN>=2?'':'disabled'}>对比该部位照片</button><button type="button" class="more" data-area-copy="${gi}">复制部位小结</button></div></article>`
    }).join('')
   }
+  const costEntries=()=>entries.map((r,i)=>({r,i})).filter(({r})=>Number.isFinite(Number(r.cost))&&Number(r.cost)>0)
+  const costGroups=(list,keyFn)=>{
+   const map=new Map()
+   list.forEach(({r})=>{
+    const k=keyFn(r),g=map.get(k)||{key:k,sum:0,n:0}
+    g.sum+=Number(r.cost);g.n++;map.set(k,g)
+   })
+   return [...map.values()].map(g=>({...g,sum:Math.round(g.sum*100)/100})).sort((a,b)=>b.sum-a.sum||b.n-a.n||a.key.localeCompare(b.key))
+  }
+  const renderCostSummary=()=>{
+   const el=$('#costSummary');if(!el)return
+   const list=costEntries().slice().sort((a,b)=>b.r.date.localeCompare(a.r.date)||a.i-b.i)
+   if(!list.length){
+    el.innerHTML='<div class="between"><h2>费用统计</h2><small class="badge badge-recruiting">仅本机内存汇总</small></div><p class="cost-empty" id="costEmpty">还没有填写过费用的记录。在「＋ 记一笔」里填入支出金额（如挂号、药费、照光一次的费用），这里会自动按月、类型和部位汇总。记录只在本机解锁内存中统计，不上传也不另存副本。</p>'
+    return
+   }
+   const total=Math.round(list.reduce((n,{r})=>n+Number(r.cost),0)*100)/100
+   const noCost=entries.length-list.length
+   const months=costGroups(list,r=>String(r.date||'').slice(0,7)||'未知月份').sort((a,b)=>b.key.localeCompare(a.key))
+   const types=costGroups(list,r=>r.type||'未填类型')
+   const areas=costGroups(list,r=>String(r.area||'').trim()||'（未填部位）')
+   const max=Math.max(...months.map(g=>g.sum))||1
+   el.innerHTML=`<div class="between"><h2>费用统计</h2><small class="badge badge-recruiting">仅本机内存汇总</small></div>
+   <div class="kpi-strip" style="grid-template-columns:repeat(2,1fr)">
+    <div class="kpi-card accent"><small>累计费用</small><span class="kpi-val" id="costTotal">¥${total.toFixed(2)}</span></div>
+    <div class="kpi-card"><small>含费用记录</small><span class="kpi-val" id="costCount">${list.length} 条</span></div>
+   </div>
+   <p class="cost-note">涉及 ${types.length} 种类型、${areas.length} 个部位${noCost?`；另有 ${noCost} 条记录未填写费用，不计入统计`:''}。金额按记录里填写的支出相加，仅作个人记账参考。</p>
+   <h3 class="sub">按月支出</h3>
+   <div class="cost-bars" id="costMonths">${months.map(g=>`<div class="cost-bar-row"><span class="cost-bar-label">${esc(g.key)}</span><span class="cost-bar-track" aria-hidden="true"><i style="width:${Math.max(6,Math.round(g.sum/max*100))}%"></i></span><span class="cost-bar-val">¥${g.sum} · ${g.n} 条</span></div>`).join('')}</div>
+   <div class="cost-split">
+    <div class="cost-group"><h3 class="sub">按类型</h3><ul class="cost-list" id="costTypes">${types.map(g=>`<li><span>${esc(g.key)}</span><small>${g.n} 条</small><b>¥${g.sum}</b></li>`).join('')}</ul></div>
+    <div class="cost-group"><h3 class="sub">按部位</h3><ul class="cost-list" id="costAreas">${areas.map(g=>`<li><span>${esc(g.key)}</span><small>${g.n} 条</small><b>¥${g.sum}</b></li>`).join('')}</ul></div>
+   </div>
+   <div class="cost-actions"><button type="button" class="btn outline df-print-btn" id="printCostBtn">打印 / 存为 PDF</button><button type="button" class="btn outline df-export-btn" id="exportCostCsv">导出费用明细 .csv</button></div>
+   <h3 class="sub">费用明细（按日期倒序）</h3>
+   <div class="cost-rows" id="costRows">${list.map(({r})=>{const nt=(r.note||'').trim();return `<div class="cost-row"><div class="cost-row-top"><span>${esc(r.date)}</span><small>${esc(r.type)}${r.area?' · '+esc(r.area):''}</small><b>¥${esc(r.cost)}</b></div>${nt?`<p class="personal">${esc(nt.length>160?nt.slice(0,160)+'…':nt)}</p>`:''}</div>`}).join('')}</div>`
+   const rowsAsc=()=>costEntries().map(({r})=>r)
+   el.querySelector('#printCostBtn').onclick=()=>{
+    if(s!==session||s.busy)return
+    const rows=rowsAsc()
+    if(!rows.length){ui.toast('还没有填写费用的记录',{type:'info',id:'cost-print-empty'});return}
+    const paper=document.querySelector('pre#paper')
+    if(paper)paper.textContent=buildCostText(rows,'print',entries.length)
+    window.print()
+   }
+   el.querySelector('#exportCostCsv').onclick=()=>{
+    if(s!==session||s.busy)return
+    const rows=rowsAsc()
+    if(!rows.length){ui.toast('还没有填写费用的记录',{type:'info',id:'cost-csv-empty'});return}
+    if(!confirm(`即将导出 ${rows.length} 条含费用记录为「未加密」的 .csv 明文表格（不含照片）。\n\n文件可能保存在共享下载目录或浏览器下载记录中。确定导出吗？`)){
+     ui.toast('已取消导出，未生成任何文件',{type:'info',id:'cost-csv-cancel'})
+     return
+    }
+    download(`白与光-治疗费用明细-${todayStr}.csv`,'\ufeff'+buildCostCsv(rows))
+    ui.toast('费用明细已导出为 .csv',{type:'success',description:'明文文件请妥善保管，勿发进群聊或共享相册',id:'cost-csv-export'})
+   }
+  }
   if($('#diaryViewChips'))$('#diaryViewChips').onclick=e=>{
    const b=e.target.closest('[data-dview]');if(!b||s.busy)return
    const mode=b.dataset.dview
+   viewMode=mode
    $('#diaryViewChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))
    if($('#diaryChips'))$('#diaryChips').hidden=mode!=='timeline'
    if($('#diaryFilterBar'))$('#diaryFilterBar').hidden=mode!=='timeline'
@@ -3819,7 +3949,9 @@ const diary=(()=>{
    if($('#diaryFilterEmpty')&&mode!=='timeline')$('#diaryFilterEmpty').hidden=true
    $('#timeline').hidden=mode!=='timeline'
    $('#areaSummary').hidden=mode!=='area'
+   if($('#costSummary'))$('#costSummary').hidden=mode!=='cost'
    if(mode==='area')renderAreaSummary()
+   else if(mode==='cost')renderCostSummary()
    else applyDiaryFilters()
   }
   $('#areaSummary').onclick=async e=>{

@@ -63,7 +63,7 @@ function trialsPage(){
   <button type="button" class="pipe-step approved" data-pipe="approved"><small>各地已获批</small><strong>${approvals.length} 条记录 ↓</strong></button>
  </div>
  <div class="filters">${keywords('药物、NCT 编号或研究城市')}${selector('phase','全部阶段',[1,2,3,4].map(n=>[n,n+' 期']))}${selector('state','全部状态',Object.entries(labels))}${selector('place','全球登记',[['cn','含中国大陆中心'],['results','已登记结果']])}${selector('sortTrials','默认排序',[['date','按更新时间排序'],['phase','按试验阶段排序']])}</div>
- <div class="between"><strong role="status" id="found"></strong><div class="actions" style="margin:0"><button type="button" class="more" id="onlyFav" aria-pressed="false" title="关注的试验只保存在本机浏览器，不上传">★ 只看关注<span id="favCount">（0）</span></button><button type="button" class="more" id="clearFilters" hidden>重置筛选</button><a href="#approval" class="more" id="approvalLink">查看各地审批 ↓</a></div></div>
+ <div class="between"><strong role="status" id="found"></strong><div class="actions" style="margin:0"><button type="button" class="more" id="onlyFav" aria-pressed="false" title="关注的试验只保存在本机浏览器，不上传">★ 只看关注<span id="favCount">（0）</span></button><button type="button" class="more" id="askFavBtn" hidden>把关注的试验带去问医生</button><button type="button" class="more" id="clearFilters" hidden>重置筛选</button><a href="#approval" class="more" id="approvalLink">查看各地审批 ↓</a></div></div>
  <p>状态为整项研究的登记信息，单个中心是否招募请向研究团队确认。展开可查原始标题与登记地区。</p><div id="matches"></div>
  <section id="approval" class="sub"><h2>各地白癜风适应证</h2><p>人工核对至 2026-12-27，不随试验刷新。仅收录下列可追溯条目。其余药物或地区的批准状态尚未核实，不能据此用药。</p>
  <div class="library">${approvals.map(([n,r,d,s])=>`<article><small>${r}</small><h3>${n}</h3><p>${d}</p>${cite(s)}</article>`).join('')}</div>
@@ -78,8 +78,9 @@ function initTrials(id){
    b.textContent=on?'★ 已关注':'☆ 关注'
   }
   if($('#favCount'))$('#favCount').textContent=`（${favs.size}）`
+  if($('#askFavBtn')){$('#askFavBtn').hidden=!favs.size;$('#askFavBtn').textContent=`把关注的试验带去问医生（${favs.size}）`}
  }
- const draw=()=>{
+ const draw=(openSet)=>{
   const key=$('#keywords').value.trim().toLowerCase(),phase=$('#phase').value,status=$('#state').value,place=$('#place').value,sortBy=$('#sortTrials').value
   const onlyFav=$('#onlyFav')?.getAttribute('aria-pressed')==='true'
   let found=current.trials.filter(t=>(!phase||t.phase.split('/').includes(phase))&&(!status||t.status===status)&&(place==='cn'?t.countries.includes('China'):place==='results'?t.results:true)&&(!onlyFav||favs.has(t.id))&&[t.name,t.title,t.countries.join(' '),t.sites.map(x=>x.city+x.facility).join(" "),t.id].join(' ').toLowerCase().includes(key))
@@ -100,24 +101,37 @@ function initTrials(id){
    if(b)b.setAttribute('aria-pressed',phase===String(n)?'true':'false')
   }
   $('#clearFilters').hidden=!(key||phase||status||place||sortBy||onlyFav)
-  $('#matches').innerHTML=found.map(t=>`<details id="item${t.id}" ${id===t.id?'open':''}><summary><span>${esc(t.name)}<div class="badge-row"><span class="badge badge-phase">${esc(t.phase)} 期</span><span class="badge ${statusBadgeClass(t.status)}">${esc(labels[t.status]||t.status)}</span>${t.countries.includes('China')?'<span class="badge badge-cn">含中国大陆中心</span>':''}${t.results?'<span class="badge badge-done">已有结果</span>':''}</div><small>${t.id}　${t.date} 更新</small></span></summary><p>${esc(t.title)}</p><p>登记地区　${esc(t.countries.join('、')||'未列出')}</p>${t.sites.length?'<div class="refs"><a href="#map/site'+t.id+'">查看这项试验的中国研究中心 →</a></div>':''}<div class="refs">${outside('https://clinicaltrials.gov/study/'+t.id,t.results?'查看登记结果':'核对登记与研究中心')}</div><div class="trial-ask"><button type="button" class="btn outline trial-fav-btn" data-fav="${t.id}" aria-pressed="false" title="关注后可在上方「只看关注」里集中查看（只保存在本机浏览器）">☆ 关注</button><button type="button" class="btn outline trial-ask-btn" data-ask-trial="${t.id}" data-trial-name="${esc(t.name)}">把这项试验带去问医生</button><small>把编号和研究代号整理成提问加入清单，可继续挑选</small></div></details>`).join('')||(onlyFav&&!favs.size?'<p class="notice" id="favEmpty">还没有关注的试验。展开任意试验，点「☆ 关注」即可把常看的试验集中到这里（关注只保存在本机浏览器，不上传）。</p>':'<p class="notice">已收录的项目中没有匹配项。试试放宽筛选条件。</p>')
+  const opened=openSet instanceof Set?openSet:new Set(id&&current.trials.some(t=>t.id===id)?[id]:[])
+  $('#matches').innerHTML=found.map(t=>`<details id="item${t.id}" ${opened.has(t.id)?'open':''}><summary><span>${esc(t.name)}<div class="badge-row"><span class="badge badge-phase">${esc(t.phase)} 期</span><span class="badge ${statusBadgeClass(t.status)}">${esc(labels[t.status]||t.status)}</span>${t.countries.includes('China')?'<span class="badge badge-cn">含中国大陆中心</span>':''}${t.results?'<span class="badge badge-done">已有结果</span>':''}${favs.has(t.id)?'<span class="badge badge-fav">★ 已关注</span>':''}</div><small>${t.id}　${t.date} 更新</small></span></summary><p>${esc(t.title)}</p><p>登记地区　${esc(t.countries.join('、')||'未列出')}</p>${t.sites.length?'<div class="refs"><a href="#map/site'+t.id+'">查看这项试验的中国研究中心 →</a></div>':''}<div class="refs">${outside('https://clinicaltrials.gov/study/'+t.id,t.results?'查看登记结果':'核对登记与研究中心')}</div><div class="trial-ask"><button type="button" class="btn outline trial-fav-btn" data-fav="${t.id}" aria-pressed="false" title="关注后可在上方「只看关注」里集中查看（只保存在本机浏览器）">☆ 关注</button><button type="button" class="btn outline trial-ask-btn" data-ask-trial="${t.id}" data-trial-name="${esc(t.name)}">把这项试验带去问医生</button><small>把编号和研究代号整理成提问加入清单，可继续挑选</small></div></details>`).join('')||(onlyFav&&!favs.size?'<p class="notice" id="favEmpty">还没有关注的试验。展开任意试验，点「☆ 关注」即可把常看的试验集中到这里（关注只保存在本机浏览器，不上传）。</p>':'<p class="notice">已收录的项目中没有匹配项。试试放宽筛选条件。</p>')
   syncFavUi()
  }
- $('.filters').oninput=draw
+ $('.filters').oninput=()=>draw()
  $('#onlyFav').onclick=()=>{
   const b=$('#onlyFav')
   b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true')
   draw()
  }
+ $('#askFavBtn').onclick=()=>{
+  const list=[...favs].map(fid=>current.trials.find(t=>t.id===fid)).filter(Boolean)
+  if(!list.length)return
+  const qs=list.map(t=>`我在网站看到一项白癜风临床试验（${t.id}${t.name?`：${String(t.name).replace(/\s+/g,' ').trim().slice(0,40)}`:''}），我的情况适合咨询参加吗？需要满足哪些入组条件？`)
+  const res=addCustomQuestionsOnce(qs)
+  counter(res.added.length>0)
+  if($('#priorityBox'))syncVisitUi()
+  const added=res.added.length,dup=res.skippedDup.length,cap=res.skippedCap.length
+  ui.toast(added?'已把关注的试验加入就诊清单':(cap?'自定义问题已达 20 条上限':'关注的试验问题已在清单里了'),{type:added?'success':'info',id:'ask-fav-trials',description:`新增 ${added} 条${dup?`，跳过 ${dup} 条重复`:''}${cap?`，${cap} 条因满 20 条上限未加`:''}`,action:{label:'查看清单',onClick:()=>{location.hash='visit'}},duration:4200})
+ }
  $('#matches').onclick=e=>{
   const b=e.target.closest('[data-fav]');if(!b)return
   e.preventDefault()
   const fid=b.dataset.fav
+  const opened=new Set([...document.querySelectorAll('#matches details[open]')].map(d=>d.id.replace(/^item/,'')))
   if(favs.has(fid)){favs.delete(fid);ui.toast('已取消关注',{type:'info',id:'trial-fav',description:`${fid} 不再出现在「只看关注」里`})}
   else{favs.add(fid);ui.toast('已关注这项试验',{type:'success',id:'trial-fav',description:`${fid} 已保存在本机浏览器，「只看关注」可集中查看`})}
   saveTrialFavs(favs)
-  if($('#onlyFav').getAttribute('aria-pressed')==='true'&&!favs.has(fid))draw()
-  else syncFavUi()
+  draw(opened)
+  const again=document.querySelector(`#matches [data-fav="${fid}"]`)
+  ;(again||$('#onlyFav')).focus({preventScroll:true})
  }
  $('#phasePipeline').onclick=e=>{
   const b=e.target.closest('[data-pipe]')

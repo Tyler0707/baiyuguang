@@ -174,6 +174,7 @@ details[open] summary:after{content:"+";transform:rotate(45deg);background:var(-
 .badge-cn{background:#fbead7;color:#994919}
 .badge-phase{background:#e7f0f5;color:#27586c}
 .badge-muted{background:#f2f4f2;color:#5a6b65}
+.badge-fav{background:#e6f3ec;color:var(--green-dark)}
 
 /* KPI Strip (NumberFlow) */
 .kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-3);margin:var(--space-5) 0 var(--space-6)}
@@ -790,7 +791,7 @@ button:disabled{opacity:.6;cursor:default}
 .area-tools-actions .btn{min-height:44px;padding:8px 15px;font-size:13.5px;white-space:nowrap}
 @media(max-width:640px){.area-tools{align-items:flex-start;flex-direction:column}.area-tools-actions{width:100%;justify-content:flex-start}}
 /* v18: Trial favorites */
-#onlyFav{min-height:44px;padding:6px 10px;border-radius:999px;white-space:nowrap}
+#onlyFav,#askFavBtn{min-height:44px;padding:6px 10px;border-radius:999px;white-space:nowrap}
 #onlyFav[aria-pressed=true]{background:#e6f3ec;color:var(--green-dark);box-shadow:0 0 0 1px var(--green) inset}
 .trial-fav-btn{min-height:44px;padding:8px 14px;font-size:13.5px;white-space:nowrap}
 .trial-fav-btn[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}

@@ -420,6 +420,25 @@ const diary=(()=>{
   const f=flat(raw)
   return f.length>180?f.slice(0,180)+'…（完整见该条日记）':f
  }
+ function unansweredVisitQuestions(note){
+  const raw=String(note||'').replace(/\u0000/g,'')
+  const at=raw.indexOf('就诊问答：')
+  if(at<0)return {items:[],total:0}
+  const all=[];let cur=''
+  for(const rawLine of raw.slice(at+'就诊问答：'.length).split(/\r?\n/)){
+   const line=rawLine.trim()
+   if(cur&&/^医生答复：/.test(line)){
+    const ans=line.replace(/^医生答复：/,'').trim()
+    if(!ans||ans==='（未记录）')all.push(cur)
+    cur=''
+    continue
+   }
+   const m=line.match(/^\d+\.\s*(.+)$/)
+   if(m){cur=m[1].replace(/\s+/g,' ').trim();continue}
+   if(/^(?:【|补充记录：|下次复诊日期：)/.test(line))break
+  }
+  return {items:all.slice(0,5).map(q=>q.length>50?q.slice(0,50)+'…':q),total:all.length}
+ }
  function shiftYmdLocal(ymd,days){
   const [y,m,d]=ymd.split('-').map(Number)
   const dt=new Date(y,m-1,d+days)
@@ -560,6 +579,8 @@ const diary=(()=>{
     const ago=sinceDays>=0?(sinceDays===0?'今天':'距今 '+sinceDays+' 天'):''
     lines.push(`上次医嘱参考（${lastReview.date}${ago?' · '+ago:''} · ${lastReview.area||'复诊'}）：${reviewAdviceDigest(lastReview.note)}`)
     lines.push(`自上次复诊（${lastReview.date}）以来：新增 ${recent.length} 条记录`+(areas.length?`（部位：${areas.join('、')}）`:'')+(cost>0?`，新花费 ¥${cost}`:'')+(recent.length?'':'，可补充近期变化或直接口述'))
+    const un=unansweredVisitQuestions(lastReview.note)
+    if(un.total)lines.push(`上次未记录答复的问题（${un.total} 条，可带去这次问问医生）：\n`+un.items.map(q=>`- ${q}`).join('\n')+(un.total>un.items.length?`\n（另有 ${un.total-un.items.length} 条未列出）`:''))
    }else{
     lines.push('日记里还没有「复诊」类型记录。本次看诊后可在「类型」里选「复诊」记下医嘱，下次这里会自动对照。')
    }

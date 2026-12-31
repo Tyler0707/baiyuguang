@@ -3357,6 +3357,10 @@ const diary=(()=>{
  let dbPromise,session,timer
  const encoder=new TextEncoder()
  const random=n=>crypto.getRandomValues(new Uint8Array(n))
+ const nowIso=()=>new Date().toISOString()
+ const ymdOfIso=iso=>{const d=new Date(iso);return isNaN(d.getTime())?'':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+ const unbacked=v=>!v||!v.lastBackupAt||(!!v.modifiedAt&&v.modifiedAt>v.lastBackupAt)
+ const backupHintText=v=>v.lastBackupAt?`💾 自上次导出备份（${ymdOfIso(v.lastBackupAt)}）后又有新改动尚未备份；换手机、换浏览器或清理数据前请先导出加密备份。`:'💾 还没有导出过加密备份；换手机、换浏览器或清理数据前请先导出加密备份。'
  const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
  function encode(bytes){
   let text=''
@@ -3449,7 +3453,7 @@ const diary=(()=>{
   el.replaceChildren(box)
   try{
    if(!crypto.subtle)throw Error()
-   const stored=await record()
+   let stored=await record()
    if(!box.isConnected)return
    box.innerHTML=`<div class="safe"><div class="privacy-pill">🔒 本地 AES-256 加密 · 数据不上传服务器</div><h2>${stored?'解锁日记':'创建私人日记'}</h2>
    <p>使用独立长密码。忘记密码无法恢复。更换浏览器、移动网页或清理浏览数据可能无法再读取记录，请定期导出加密备份。</p>
@@ -3484,7 +3488,11 @@ const diary=(()=>{
     }
     $('#secret').addEventListener('input',updateMeter)
    }
-   if(stored)$('#archive').onclick=()=>{backup(stored)}
+   if(stored)$('#archive').onclick=async()=>{
+    const stamped={...stored,lastBackupAt:nowIso()}
+    backup(stamped)
+    try{await record(stored,stamped);stored=stamped}catch{}
+   }
    if(stored)$('#forgotErase')?.addEventListener('click',async()=>{
     if(!confirm('忘记密码后原数据无法找回。确定永久清除本浏览器内已加密的日记吗？（已导出的备份文件不受影响）'))return
     if(prompt('请输入「清除」确认删除本机加密日记')!=='清除')return
@@ -3513,12 +3521,12 @@ const diary=(()=>{
      if(!box.isConnected)return
      if(restore&&stored&&!confirm('备份验证成功，确认替换当前浏览器内的日记？')){status.textContent='已取消恢复。';return}
      if(!v||restore){
-      v=await seal(key,salt,entries)
+      v={...await seal(key,salt,entries),modifiedAt:nowIso(),...(restore?{lastBackupAt:nowIso()}:{})}
       if(!box.isConnected)return
       await record(stored,v)
      }
      if(!box.isConnected)return
-     session={key,entries,v,box,dirty:false}
+     session={key,entries,v,box,dirty:!restore&&entries.length>0&&unbacked(v)}
      active();show()
     }catch{status.textContent='无法打开，请核对密码和备份，或检查浏览器存储权限及其他窗口。'}
     finally{form.reset();const fi=form.querySelector('input[type=file]');if(fi)fi._droppedFile=null;button.disabled=false;delete box.dataset.busy;if(box.isConnected&&form.id==='unlock')$('#secret')?.dispatchEvent(new Event('input'))}
@@ -3916,7 +3924,7 @@ const diary=(()=>{
   ${upcoming?`<div class="followup-banner"><div><strong>📅 下次复诊：${esc(upcoming)}</strong> <span>${daysLeft===0?'就在今天，别忘带就诊清单':'还有 '+daysLeft+' 天'}</span></div><button type="button" class="toggle-all" id="exportNextIcs">加入日历 .ics</button></div>`:''}
   ${!upcoming&&overdueEntry?`<div class="followup-banner overdue" id="overdueBanner"><div><strong>📅 上次填写的复诊日期：<span class="nowrap">${esc(overdueEntry.next)}</span></strong> <span>已过去 ${overdueDays} 天 · 如果已经复诊，记一笔新的「复诊」并填写下次复诊日期，这里会自动更新</span></div><button type="button" class="toggle-all" id="logOverdueReview">记一笔复诊</button></div>`:''}
   <div class="actions"><button class="btn" id="addEntry">＋ 记一笔</button>${photoCount>=2?'<button type="button" class="btn outline" id="comparePhotos">对比两张照片</button>':''}${entries.length?'<button type="button" class="btn outline" id="openPrepCard">复诊备战单</button>':''}<button id="archive" class="more">导出加密备份</button></div>
-  <p class="backup-hint" id="backupHint" ${s.dirty?'':'hidden'}>💾 本次有尚未导出备份的新改动；换手机、换浏览器或清理数据前请先导出加密备份。</p>
+  <p class="backup-hint" id="backupHint" ${s.dirty?'':'hidden'}>${esc(backupHintText(s.v))}</p>
   <p role="status">${message}</p><div id="pendingArchiveSlot"></div><div id="visitPrepSlot"></div><div id="editor"></div>
   ${entries.length?`<div class="chips diary-view-chips" id="diaryViewChips" style="margin:14px 0 8px"><button type="button" data-dview="timeline" aria-pressed="true">时间线</button><button type="button" data-dview="area" aria-pressed="false">按部位汇总</button><button type="button" data-dview="cost" aria-pressed="false">费用统计</button></div>`:''}
   ${entries.length?`<div class="chips" id="diaryChips" style="margin:4px 0 8px">${['全部','日常变化','治疗','复诊','费用'].map((t,i)=>`<button type="button" data-dtype="${t}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>`:''}
@@ -4220,7 +4228,12 @@ const diary=(()=>{
    if(b.dataset.areaCopy!==undefined){const g=groups[+b.dataset.areaCopy];if(!g)return;const ok=await ui.copyText(areaSummaryText(g));ui.toast(ok?'部位小结已复制':'复制失败，请重试',{type:ok?'success':'error',description:ok?'可直接粘贴给医生或家人，照片仍需现场出示':'',id:'area-copy'})}
   }
   $('#lock').onclick=()=>{lock();ui.toast('日记已锁定',{type:'info',duration:2200})}
-  $('#archive').onclick=()=>{backup(s.v);s.dirty=false;syncBackupHint()}
+  $('#archive').onclick=async()=>{
+   const stamped={...s.v,lastBackupAt:nowIso()}
+   backup(stamped)
+   s.v=stamped;s.dirty=false;syncBackupHint()
+   try{await record(stamped,stamped)}catch{}
+  }
   $('#addEntry').onclick=()=>editor(-1)
   box.querySelectorAll('.vault-settings [data-pw-toggle]').forEach(btn=>{
    const flip=()=>{const inp=btn.closest('.pw-wrap').querySelector('input');const showPw=inp.type==='password';inp.type=showPw?'text':'password';btn.textContent=showPw?'隐藏':'显示'}
@@ -4234,7 +4247,7 @@ const diary=(()=>{
    s.busy=true;btn.disabled=true;fb.textContent='正在重新加密…'
    try{
     const salt=encode(random(16)),key=await keyFor(p1,salt)
-    const next=await seal(key,salt,s.entries)
+    const next={...await seal(key,salt,s.entries),modifiedAt:nowIso(),lastBackupAt:s.v.lastBackupAt}
     if(s!==session)return
     await record(s.v,next)
     if(s!==session)return
@@ -4297,7 +4310,7 @@ const diary=(()=>{
   s.busy=true
   try{
    items.sort((a,b)=>b.date.localeCompare(a.date))
-   const next=await seal(s.key,s.v.salt,items)
+   const next={...await seal(s.key,s.v.salt,items),modifiedAt:nowIso(),lastBackupAt:s.v.lastBackupAt}
    if(s!==session)return false
    await record(s.v,next)
    if(s!==session)return false

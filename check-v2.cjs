@@ -79,7 +79,7 @@ try{
  assert(await p.locator('.entry img').evaluate(i=>i.naturalWidth>0))
  assert.equal(await p.locator('.entry b').count(),0)
  const backup=await downloadFile('#archive')
- assert(!/private|data:image|2027|temporary/.test(backup.toString()))
+ assert(!/private|data:image|2027-02-10|temporary/.test(backup.toString()))
  await p.click('[data-edit="0"]')
  await p.fill('[name=area]','updated');await p.click('#entryForm button')
  await p.waitForFunction(()=>document.querySelector('.entry h3').textContent==='updated')
